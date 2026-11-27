@@ -52,7 +52,7 @@ defines = [
 | define | 何时启用 | 测试影响 |
 |--------|----------|----------|
 | `PC_MANAGER` | target pc/2in1/tablet；unittest/BUILD.gn 按需追加 | 加密 U 盘用例须在该 define 下编译 |
-| `CDC_STORAGE` | target car | DVR_USB 卷公共事件仅发布给 user 0 的用例 |
+| `CDC_STORAGE` | target car | DVR_USB 卷公共事件仅发布给 user 0 的用例；`uevent_bootstrap_test` 发现期挂载前 Check 的用例 |
 | `EDM_ADAPTER_ENABLE` | 部件含 customization_enterprise_device_management | edm_adapter_test 编译 |
 
 ## Fuzz 测试

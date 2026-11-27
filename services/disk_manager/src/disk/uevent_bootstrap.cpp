@@ -556,6 +556,16 @@ void MountDiscoveredVolume(const std::string &volId, const std::string &diskId, 
             {volId, diskId, BlockPathForId(volId), type, uuid, AUTO_MOUNT_EXTERNAL_VOLUMES});
         return;
     }
+#ifdef CDC_STORAGE
+    // 车机外卡挂载前尽力检查修复，失败不阻断挂载
+    if (!isUserData) {
+        int32_t checkErr = StorageDaemonAdapter::GetInstance().Check(BlockPathForId(volId), type, true);
+        if (checkErr != ERR_OK) {
+            LOGW("MountDiscoveredVolume pre-mount check failed volId=%{public}s err=%{public}d, still mount",
+                 volId.c_str(), checkErr);
+        }
+    }
+#endif
     int32_t err = DiskManager::GetInstance().Mount(volId, MountParam());
     if (err != ERR_OK) {
         LOGE("MountDiscoveredVolume Mount failed volId=%{public}s err=%{public}d", volId.c_str(), err);
