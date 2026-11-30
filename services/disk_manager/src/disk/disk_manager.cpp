@@ -1487,11 +1487,13 @@ int32_t DiskManager::OnDiskCreated(const Disk &disk)
     Disk diskToStore = disk;
     std::unique_lock<std::shared_mutex> diskWriteLock(diskMapMutex_);
     if (diskMap_.find(diskToStore.GetDiskId()) != diskMap_.end()) {
-        LOGE("DiskManagerService::OnDiskCreated the disk %{public}s already exists", diskToStore.GetDiskId().c_str());
+        LOGE("DiskManagerService::OnDiskCreated the disk %{public}s already exists",
+             diskToStore.GetDiskId().c_str());
         return DiskManagerErrNo::E_DISK_HAS_EXIST;
     }
     diskMap_.insert(make_pair(diskToStore.GetDiskId(), diskToStore));
-    LOGI("DiskManagerService::OnDiskCreated successfully recorded disk %{public}s", diskToStore.GetDiskId().c_str());
+    LOGW("DiskManagerService::OnDiskCreated successfully recorded disk %{public}s",
+         diskToStore.GetDiskId().c_str());
     return DiskManagerErrNo::E_OK;
 }
 
@@ -1505,14 +1507,21 @@ bool DiskManager::HasManagedResources() const
 {
     std::shared_lock<std::shared_mutex> diskReadLock(diskMapMutex_);
     std::shared_lock<std::shared_mutex> volReadLock(volumeMapMutex_);
-    LOGI("HasManagedResources: diskCount=%{public}zu volumeCount=%{public}zu",
+    LOGW("HasManagedResources: diskCount=%{public}zu volumeCount=%{public}zu",
          diskMap_.size(), volumeMap_.size());
     for (const auto &item : diskMap_) {
-        LOGI("HasManagedResources: diskId=%{public}s", item.first.c_str());
+        const Disk &disk = item.second;
+        LOGW("HasManagedResources: diskId=%{public}s, diskType=%{public}d, sizeBytes=%{public}lld"
+             ", devName=%{public}s, volumeCount=%{public}zu",
+             item.first.c_str(), disk.GetDiskType(), static_cast<long long>(disk.GetSizeBytes()),
+             disk.GetDevName().c_str(), disk.GetVolumeIds().size());
     }
     for (const auto &item : volumeMap_) {
-        LOGI("HasManagedResources: volumeId=%{public}s state=%{public}d",
-             item.first.c_str(), item.second.GetState());
+        const VolumeExternal &vol = item.second;
+        LOGW("HasManagedResources: volumeId=%{public}s, state=%{public}d, fsType=%{public}s, path=%{public}s,"
+             " uuid=%{public}s",
+             item.first.c_str(), vol.GetState(), vol.GetFsTypeString().c_str(),
+             GetAnonyString(vol.GetPath()).c_str(), GetAnonyString(vol.GetUuid()).c_str());
     }
     return !diskMap_.empty() || !volumeMap_.empty();
 }

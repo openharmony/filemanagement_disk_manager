@@ -123,7 +123,7 @@ int32_t DiskManagerClient::ConnectIfPresent(sptr<IDiskManager> &proxy)
     }
     sptr<IRemoteObject> object = sam->CheckSystemAbility(DISK_MANAGER_SA_ID);
     if (object == nullptr) {
-        LOGE("ConnectIfPresent: DiskManager SA(8640) not running, will not load");
+        LOGW("ConnectIfPresent: DiskManager SA(8640) not running, will not load");
         return E_SERVICE_IS_NULLPTR;
     }
     return InitProxyLocked(object, proxy);

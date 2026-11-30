@@ -33,9 +33,11 @@ ErrCode StorageDaemonProxy::QueryUsbIsInUse(const std::string &diskPath, bool &i
     MessageOption option;
 
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(diskPath))) {
+        LOGE("QueryUsbIsInUse: write diskPath failed");
         return ERR_INVALID_DATA;
     }
 
@@ -62,10 +64,12 @@ ErrCode StorageDaemonProxy::CreateBlockDeviceNode(const std::string &devPath,
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath)) || !data.WriteUint32(mode) || !data.WriteInt32(major) ||
         !data.WriteInt32(minor)) {
+        LOGE("CreateBlockDeviceNode: write params failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(
@@ -82,9 +86,11 @@ ErrCode StorageDaemonProxy::DestroyBlockDeviceNode(const std::string &devPath)
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath))) {
+        LOGE("DestroyBlockDeviceNode: write devPath failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(
@@ -103,9 +109,11 @@ ErrCode StorageDaemonProxy::ReadPartitionTable(const std::string &devPath, std::
     output.clear();
     maxVolume = 0;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath))) {
+        LOGE("ReadPartitionTable: write devPath failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(
@@ -130,9 +138,11 @@ ErrCode StorageDaemonProxy::QueryCDStatus(const std::string &devPath, int32_t &s
     MessageOption option;
     status = 0;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath))) {
+        LOGE("QueryCDStatus: write devPath failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret =
@@ -158,11 +168,13 @@ ErrCode StorageDaemonProxy::Mount(const std::string &devPath,
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath)) || !data.WriteString16(Str8ToStr16(mountPath)) ||
         !data.WriteString16(Str8ToStr16(fsType)) || !data.WriteUint64(mountFlag) ||
         !data.WriteString16(Str8ToStr16(mountData))) {
+        LOGE("Mount: write params failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret =
@@ -179,10 +191,12 @@ ErrCode StorageDaemonProxy::Unmount(const std::string &mountPath, const std::str
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(mountPath)) || !data.WriteString16(Str8ToStr16(fsType)) ||
         !data.WriteBool(force)) {
+        LOGE("Unmount: write params failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret =
@@ -201,11 +215,13 @@ ErrCode StorageDaemonProxy::FormatVolume(const std::string &devPath, const std::
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath)) || !data.WriteString16(Str8ToStr16(fsType)) ||
         !data.WriteString16(Str8ToStr16(diskPath)) || !data.WriteString16(Str8ToStr16(partitionType)) ||
         !data.WriteInt32(partitionNum)) {
+        LOGE("FormatVolume: write params failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret =
@@ -222,10 +238,12 @@ ErrCode StorageDaemonProxy::Check(const std::string &devPath, const std::string 
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath)) || !data.WriteString16(Str8ToStr16(fsType)) ||
         !data.WriteBool(autoFix)) {
+        LOGE("Check: write params failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret =
@@ -242,9 +260,11 @@ ErrCode StorageDaemonProxy::Repair(const std::string &devPath, const std::string
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath)) || !data.WriteString16(Str8ToStr16(fsType))) {
+        LOGE("Repair: write params failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret =
@@ -263,10 +283,12 @@ ErrCode StorageDaemonProxy::SetLabel(const std::string &devPath,
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath)) || !data.WriteString16(Str8ToStr16(fsType)) ||
         !data.WriteString16(Str8ToStr16(label))) {
+        LOGE("SetLabel: write params failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret =
@@ -289,9 +311,11 @@ ErrCode StorageDaemonProxy::ReadMetadata(const std::string &devPath,
     type.clear();
     label.clear();
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath))) {
+        LOGE("ReadMetadata: write devPath failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(
@@ -317,9 +341,11 @@ ErrCode StorageDaemonProxy::GetCapacity(const std::string &devPath, int64_t &tot
     totalSize = 0;
     freeSize = 0;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath))) {
+        LOGE("GetCapacity: write devPath failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(
@@ -332,6 +358,7 @@ ErrCode StorageDaemonProxy::GetCapacity(const std::string &devPath, int64_t &tot
         return res;
     }
     if (!reply.ReadInt64(totalSize) || !reply.ReadInt64(freeSize)) {
+        LOGE("GetCapacity: read sizes from reply failed");
         return ERR_INVALID_DATA;
     }
     return ERR_OK;
@@ -344,9 +371,11 @@ ErrCode StorageDaemonProxy::MountFuseDevice(const std::string &mountPath, int32_
     MessageOption option;
     fuseFd = -1;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(mountPath))) {
+        LOGE("MountFuseDevice: write mountPath failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(
@@ -360,6 +389,7 @@ ErrCode StorageDaemonProxy::MountFuseDevice(const std::string &mountPath, int32_
     }
     int fd = reply.ReadFileDescriptor();
     if (fd < 0) {
+        LOGE("MountFuseDevice: read fuseFd from reply failed, fd=%{public}d", fd);
         return ERR_INVALID_DATA;
     }
     fuseFd = static_cast<int32_t>(fd);
@@ -374,12 +404,15 @@ ErrCode StorageDaemonProxy::GetBlockInfoByType(const std::string &type, const st
     MessageOption option;
     blockInfos.clear();
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(type))) {
+        LOGE("GetBlockInfoByType: write type failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteString16(Str8ToStr16(diskId))) {
+        LOGE("GetBlockInfoByType: write diskId failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret =
@@ -402,9 +435,11 @@ ErrCode StorageDaemonProxy::Partition(const std::string &diskPath, const std::st
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(diskPath)) || !data.WriteString16(Str8ToStr16(partitionType))) {
+        LOGE("Partition: write params failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret =
@@ -421,9 +456,11 @@ ErrCode StorageDaemonProxy::GetPartitionTableInfo(const std::string &devPath, st
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath))) {
+        LOGE("GetPartitionTableInfo: write devPath failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_PARTITION_TABLE_INFO),
@@ -446,21 +483,27 @@ ErrCode StorageDaemonProxy::CreatePartition(const std::string &devPath, int32_t 
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath))) {
+        LOGE("CreatePartition: write devPath failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteInt32(partitionNum)) {
+        LOGE("CreatePartition: write partitionNum failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteInt64(startSector)) {
+        LOGE("CreatePartition: write startSector failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteInt64(endSector)) {
+        LOGE("CreatePartition: write endSector failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteString16(Str8ToStr16(typeCode))) {
+        LOGE("CreatePartition: write typeCode failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_CREATE_PARTITION),
@@ -478,15 +521,19 @@ ErrCode StorageDaemonProxy::DeletePartitionInfo(const std::string &devPath, cons
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath))) {
+        LOGE("DeletePartitionInfo: write devPath failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteString16(Str8ToStr16(diskId))) {
+        LOGE("DeletePartitionInfo: write diskId failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteInt32(partitionNum)) {
+        LOGE("DeletePartitionInfo: write partitionNum failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_DELETE_PARTITION),
@@ -505,26 +552,33 @@ ErrCode StorageDaemonProxy::FormatPartition(const std::string &devPath, const st
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath))) {
+        LOGE("FormatPartition: write devPath failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteString16(Str8ToStr16(fsType))) {
+        LOGE("FormatPartition: write fsType failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteString16(Str8ToStr16(volumeName))) {
+        LOGE("FormatPartition: write volumeName failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteInt32(static_cast<int32_t>(cmd.size()))) {
+        LOGE("FormatPartition: write cmd size failed");
         return ERR_INVALID_DATA;
     }
     for (const auto &arg : cmd) {
         if (!data.WriteString16(Str8ToStr16(arg))) {
+            LOGE("FormatPartition: write cmd arg failed");
             return ERR_INVALID_DATA;
         }
     }
     if (!data.WriteBool(quickFormat)) {
+        LOGE("FormatPartition: write quickFormat failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_FORMAT_PARTITION),
@@ -541,9 +595,11 @@ ErrCode StorageDaemonProxy::Erase(const std::string &devPath)
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath))) {
+        LOGE("Erase: write devPath failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_ERASE),
@@ -560,9 +616,11 @@ ErrCode StorageDaemonProxy::Eject(const std::string &devName)
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devName))) {
+        LOGE("Eject: write devName failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret =
@@ -582,18 +640,23 @@ ErrCode StorageDaemonProxy::CreateIsoImage(const std::string &devPath,
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath))) {
+        LOGE("CreateIsoImage: write devPath failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteString16(Str8ToStr16(filePath))) {
+        LOGE("CreateIsoImage: write filePath failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteString16(Str8ToStr16(fsType))) {
+        LOGE("CreateIsoImage: write fsType failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteString16(Str8ToStr16(mountPath))) {
+        LOGE("CreateIsoImage: write mountPath failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret =
@@ -613,15 +676,19 @@ ErrCode StorageDaemonProxy::Burn(const std::string &devPath,
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devPath))) {
+        LOGE("Burn: write devPath failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteString16(Str8ToStr16(burnOptions))) {
+        LOGE("Burn: write burnOptions failed");
         return ERR_INVALID_DATA;
     }
     if (!data.WriteString16(Str8ToStr16(fsType))) {
+        LOGE("Burn: write fsType failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret =
@@ -639,9 +706,11 @@ ErrCode StorageDaemonProxy::GetVolumeOpProcess(const std::string &volumeId, int3
     MessageOption option;
     progressPct = 0;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(volumeId))) {
+        LOGE("GetVolumeOpProcess: write volumeId failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_VOLUME_OP_PROCESS),
@@ -654,6 +723,7 @@ ErrCode StorageDaemonProxy::GetVolumeOpProcess(const std::string &volumeId, int3
         return res;
     }
     if (!reply.ReadInt32(progressPct)) {
+        LOGE("GetVolumeOpProcess: read progressPct from reply failed");
         return ERR_INVALID_DATA;
     }
     return ERR_OK;
@@ -666,9 +736,11 @@ ErrCode StorageDaemonProxy::GetDiskSize(const std::string &devName, uint64_t &si
     MessageOption option;
     size = 0;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devName))) {
+        LOGE("GetDiskSize: write devName failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(
@@ -681,6 +753,7 @@ ErrCode StorageDaemonProxy::GetDiskSize(const std::string &devName, uint64_t &si
         return res;
     }
     if (!reply.ReadUint64(size)) {
+        LOGE("GetDiskSize: read size from reply failed");
         return ERR_INVALID_DATA;
     }
     return ERR_OK;
@@ -693,13 +766,16 @@ ErrCode StorageDaemonProxy::ExecuteCommand(const std::vector<std::string> &cmd, 
     MessageParcel reply;
     MessageOption option;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteInt32(static_cast<int32_t>(cmd.size()))) {
+        LOGE("ExecuteCommand: write cmd size failed");
         return ERR_INVALID_DATA;
     }
     for (const auto &s : cmd) {
         if (!data.WriteString16(Str8ToStr16(s))) {
+            LOGE("ExecuteCommand: write cmd arg failed");
             return ERR_INVALID_DATA;
         }
     }
@@ -731,10 +807,12 @@ ErrCode StorageDaemonProxy::CreateDmLinear(const std::string &sourceDevPath,
     MessageOption option;
     dmDev = 0;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(sourceDevPath)) ||
         !data.WriteUint64(startSector) || !data.WriteUint64(sectorCount)) {
+        LOGE("CreateDmLinear: write params failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(
@@ -747,6 +825,7 @@ ErrCode StorageDaemonProxy::CreateDmLinear(const std::string &sourceDevPath,
         return res;
     }
     if (!reply.ReadUint64(dmDev)) {
+        LOGE("CreateDmLinear: read dmDev from reply failed");
         return ERR_INVALID_DATA;
     }
     return ERR_OK;
@@ -761,9 +840,11 @@ ErrCode StorageDaemonProxy::GetBurnFileList(const std::string &srcDir, int32_t o
     fileList.clear();
     hasMore = false;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(srcDir)) || !data.WriteInt32(offset) || !data.WriteInt32(pageSize)) {
+        LOGE("GetBurnFileList: write params failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(
@@ -808,9 +889,11 @@ ErrCode StorageDaemonProxy::GetDiskPowerCycleCount(const std::string &devName, u
     MessageOption option;
     powerCycleCount = 0;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devName))) {
+        LOGE("GetDiskPowerCycleCount: write devName failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(
@@ -823,6 +906,7 @@ ErrCode StorageDaemonProxy::GetDiskPowerCycleCount(const std::string &devName, u
         return res;
     }
     if (!reply.ReadUint64(powerCycleCount)) {
+        LOGE("GetDiskPowerCycleCount: read powerCycleCount from reply failed");
         return ERR_INVALID_DATA;
     }
     return ERR_OK;
@@ -835,9 +919,11 @@ ErrCode StorageDaemonProxy::GetDiskPowerOnHours(const std::string &devName, uint
     MessageOption option;
     powerOnHours = 0;
     if (!data.WriteInterfaceToken(IStorageDaemon::GetDescriptor())) {
+        LOGE("StorageDaemonProxy: write interface token failed");
         return ERR_TRANSACTION_FAILED;
     }
     if (!data.WriteString16(Str8ToStr16(devName))) {
+        LOGE("GetDiskPowerOnHours: write devName failed");
         return ERR_INVALID_DATA;
     }
     int32_t ret = Remote()->SendRequest(
@@ -850,6 +936,7 @@ ErrCode StorageDaemonProxy::GetDiskPowerOnHours(const std::string &devName, uint
         return res;
     }
     if (!reply.ReadUint64(powerOnHours)) {
+        LOGE("GetDiskPowerOnHours: read powerOnHours from reply failed");
         return ERR_INVALID_DATA;
     }
     return ERR_OK;

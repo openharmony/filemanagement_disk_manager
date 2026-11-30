@@ -70,7 +70,7 @@ bool IpcCallerAuth::VerifyNativeCallerMatches(const std::string &expectedProcess
     Security::AccessToken::NativeTokenInfo nativeInfo;
     int32_t ret = AccessTokenKit::GetNativeTokenInfo(tokenCaller, nativeInfo);
     if (ret != ERR_OK) {
-        LOGE("IpcCallerAuth: GetNativeTokenInfo failed ret=%{public}d", ret);
+        LOGD("IpcCallerAuth: GetNativeTokenInfo failed ret=%{public}d", ret);
         return false;
     }
 

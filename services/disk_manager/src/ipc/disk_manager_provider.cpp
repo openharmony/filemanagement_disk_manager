@@ -143,14 +143,14 @@ void DiskManagerProvider::OnStart()
         LOGE("Publish failed");
     }
     StartIdleMonitor();
-    LOGI("OnStart end");
+    LOGW("OnStart end");
 }
 
 void DiskManagerProvider::OnStop()
 {
     LOGI("OnStop begin");
     StopIdleMonitor();
-    LOGI("OnStop end");
+    LOGW("OnStop end");
 }
 
 void DiskManagerProvider::StartIdleMonitor()
@@ -227,7 +227,7 @@ void DiskManagerProvider::CheckAndUnloadIfIdle()
         isUnloading_.store(false);
         return;
     }
-    LOGI("CheckAndUnloadIfIdle: UnloadSystemAbility success");
+    LOGW("CheckAndUnloadIfIdle: UnloadSystemAbility success");
 }
 
 bool DiskManagerProvider::ValidateBurnOptionsSubfields(const std::string &burnOptions)
@@ -280,7 +280,7 @@ int32_t DiskManagerProvider::Mount(const std::string &volumeId, const MountParam
         return E_NON_EXIST;
     }
     const int32_t err = DiskManager::GetInstance().Mount(volumeId, mountParam);
-    LOGI("Mount volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
+    LOGW("Mount volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
     return err;
 }
 
@@ -300,7 +300,7 @@ int32_t DiskManagerProvider::Unmount(const std::string &volumeId)
         return E_NON_EXIST;
     }
     const int32_t err = DiskManager::GetInstance().Unmount(volumeId);
-    LOGI("Unmount volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
+    LOGW("Unmount volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
     return err;
 }
 
@@ -391,7 +391,7 @@ int32_t DiskManagerProvider::Format(const std::string &volumeId, const std::stri
         }
     }
     const int32_t err = DiskManager::GetInstance().Format(volumeId, fsType);
-    LOGI("Format volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
+    LOGW("Format volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
     if (needAdminAuth) {
         ErrCode releaseRet = AccountSA::AuthorizationClient::GetInstance().ReleaseAuthorization(
             FORMAT_DATA_DISK_PRIVILEGE);
@@ -419,7 +419,7 @@ int32_t DiskManagerProvider::TryToFix(const std::string &volumeId)
         return E_PARAMS_INVALID;
     }
     const int32_t err = DiskManager::GetInstance().TryToFix(volumeId);
-    LOGI("TryToFix volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
+    LOGW("TryToFix volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
     return err;
 }
 
@@ -439,7 +439,7 @@ int32_t DiskManagerProvider::SetVolumeDescription(const std::string &fsUuid, con
         return E_PARAMS_INVALID;
     }
     const int32_t err = DiskManager::GetInstance().SetVolumeDescription(fsUuid, description);
-    LOGI("SetVolumeDescription fsUuid=%{public}s err=%{public}d", GetAnonyString(fsUuid).c_str(), err);
+    LOGW("SetVolumeDescription fsUuid=%{public}s err=%{public}d", GetAnonyString(fsUuid).c_str(), err);
     return err;
 }
 
@@ -514,7 +514,8 @@ int32_t DiskManagerProvider::GetFreeSizeOfVolume(const std::string &volumeUuid, 
         return E_PARAMS_INVALID;
     }
     const int32_t err = DiskManager::GetInstance().GetFreeSizeOfVolume(volumeUuid, freeSize);
-    LOGI("GetFreeSizeOfVolume volumeUuid=%{public}s, err=%{public}d", GetAnonyString(volumeUuid).c_str(), err);
+    LOGW("GetFreeSizeOfVolume volumeUuid=%{public}s, freeSize=%{public}lld, err=%{public}d",
+         GetAnonyString(volumeUuid).c_str(), static_cast<long long>(freeSize), err);
     return err;
 }
 
@@ -533,7 +534,8 @@ int32_t DiskManagerProvider::GetTotalSizeOfVolume(const std::string &volumeUuid,
         return E_PARAMS_INVALID;
     }
     const int32_t err = DiskManager::GetInstance().GetTotalSizeOfVolume(volumeUuid, totalSize);
-    LOGI("GetTotalSizeOfVolume volumeUuid=%{public}s err=%{public}d", GetAnonyString(volumeUuid).c_str(), err);
+    LOGW("GetTotalSizeOfVolume volumeUuid=%{public}s, totalSize=%{public}lld, err=%{public}d",
+         GetAnonyString(volumeUuid).c_str(), static_cast<long long>(totalSize), err);
     return err;
 }
 
@@ -566,7 +568,7 @@ int32_t DiskManagerProvider::Partition(const std::string &diskId, int32_t type)
         }
     }
     const int32_t err = DiskManager::GetInstance().Partition(diskId, type);
-    LOGI("Partition diskId=%{public}s err=%{public}d", diskId.c_str(), err);
+    LOGW("Partition diskId=%{public}s err=%{public}d", diskId.c_str(), err);
     if (needAdminAuth) {
         ErrCode releaseRet = AccountSA::AuthorizationClient::GetInstance().ReleaseAuthorization(
             FORMAT_DATA_DISK_PRIVILEGE);
@@ -594,7 +596,7 @@ int32_t DiskManagerProvider::OnBlockDiskUevent(const std::string &rawUeventMsg)
     VolumeReportInfo info;
     info.extra = DfxTruncate(rawUeventMsg);
     IpcDfxScope dfx("DiskManagerProvider::OnBlockDiskUevent", DFX_STAGE_UEVENT_PARSE, VolumeOpType::OTHER, info);
-    LOGI("OnBlockDiskUevent len=%{public}zu", rawUeventMsg.size());
+    LOGW("OnBlockDiskUevent len=%{public}zu", rawUeventMsg.size());
     BeginPendingStorageDaemonCallback();
     if (!CheckStorageDaemonPermission()) {
         EndPendingStorageDaemonCallback();
@@ -612,7 +614,7 @@ int32_t DiskManagerProvider::OnBlockDiskUevent(const std::string &rawUeventMsg)
     }
     const int32_t ret = UeventBootstrap::OnBlockDiskUevent(rawUeventMsg);
     EndPendingStorageDaemonCallback();
-    LOGI("OnBlockDiskUevent err=%{public}d", ret);
+    LOGW("OnBlockDiskUevent err=%{public}d", ret);
     return IpcDfxRet(dfx, ret);
 }
 
@@ -737,7 +739,7 @@ int32_t DiskManagerProvider::NotifyMtpMounted(const std::string &id,
     }
     int32_t err = DiskManager::GetInstance().NotifyMtpMounted(id, realPath, desc, uuid, fsType);
     EndPendingStorageDaemonCallback();
-    LOGI("NotifyMtpMounted id=%{public}s err=%{public}d", id.c_str(), err);
+    LOGW("NotifyMtpMounted id=%{public}s err=%{public}d", id.c_str(), err);
     return err;
 }
 
@@ -757,7 +759,7 @@ int32_t DiskManagerProvider::NotifyMtpUnmounted(const std::string &id, bool isBa
     }
     int32_t err = DiskManager::GetInstance().NotifyMtpUnmounted(id, isBadRemove);
     EndPendingStorageDaemonCallback();
-    LOGI("NotifyMtpUnmounted id=%{public}s err=%{public}d", id.c_str(), err);
+    LOGW("NotifyMtpUnmounted id=%{public}s err=%{public}d", id.c_str(), err);
     return err;
 }
 
@@ -777,7 +779,7 @@ int32_t DiskManagerProvider::Erase(const std::string &volumeId)
         return E_PARAMS_INVALID;
     }
     const int32_t err = DiskManager::GetInstance().Erase(volumeId);
-    LOGI("Erase volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
+    LOGW("Erase volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
     return err;
 }
 
@@ -797,7 +799,7 @@ int32_t DiskManagerProvider::Eject(const std::string &diskId)
         return E_PARAMS_INVALID;
     }
     const int32_t err = DiskManager::GetInstance().Eject(diskId);
-    LOGI("Eject diskId=%{public}s err=%{public}d", diskId.c_str(), err);
+    LOGW("Eject diskId=%{public}s err=%{public}d", diskId.c_str(), err);
     return err;
 }
 
@@ -821,7 +823,7 @@ int32_t DiskManagerProvider::CreateIsoImage(const std::string &volumeId, const s
         return E_PARAMS_INVALID;
     }
     const int32_t err = DiskManager::GetInstance().CreateIsoImage(volumeId, filePath);
-    LOGI("CreateIsoImage volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
+    LOGW("CreateIsoImage volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
     return err;
 }
 
@@ -847,7 +849,7 @@ int32_t DiskManagerProvider::Burn(const std::string &volumeId, const std::string
     std::string callerBundle = IpcCallerAuth::GetCallingBundleOrNativeProcessName();
     int32_t callerUserId = IpcCallerAuth::GetCallingUserId();
     const int32_t err = DiskManager::GetInstance().Burn(volumeId, burnOptions, callerBundle, callerUserId);
-    LOGI("Burn volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
+    LOGW("Burn volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
     return err;
 }
 
@@ -924,7 +926,8 @@ int32_t DiskManagerProvider::CreatePartition(const std::string &diskId, const Pa
         return E_PARAMS_INVALID;
     }
     const int32_t err = DiskManager::GetInstance().CreatePartition(diskId, params);
-    LOGI("CreatePartition diskId=%{public}s err=%{public}d", diskId.c_str(), err);
+    LOGW("CreatePartition diskId=%{public}s partitionNum=%{public}d err=%{public}d",
+         diskId.c_str(), params.GetPartitionNum(), err);
     return err;
 }
 
@@ -948,7 +951,8 @@ int32_t DiskManagerProvider::DeletePartition(const std::string &diskId, int32_t 
         return E_PARAMS_INVALID;
     }
     const int32_t err = DiskManager::GetInstance().DeletePartition(diskId, partitionNum);
-    LOGI("DeletePartition diskId=%{public}s err=%{public}d", diskId.c_str(), err);
+    LOGW("DeletePartition diskId=%{public}s partitionNum=%{public}d err=%{public}d",
+         diskId.c_str(), partitionNum, err);
     return err;
 }
 
@@ -982,7 +986,8 @@ int32_t DiskManagerProvider::FormatPartition(const std::string &diskId, int32_t 
         return E_PARAMS_INVALID;
     }
     int32_t ret = DiskManager::GetInstance().FormatPartition(diskId, partitionNum, params);
-    LOGI("FormatPartition done ret=%{public}d", ret);
+    LOGW("FormatPartition done diskId=%{public}s partitionNum=%{public}d ret=%{public}d",
+         diskId.c_str(), partitionNum, ret);
     return ret;
 }
 
@@ -1167,7 +1172,7 @@ int32_t DiskManagerProvider::BindBlockLoopDev(const std::string &diskId, uint64_
         return E_PARAMS_INVALID;
     }
     const int32_t ret = DiskManager::GetInstance().BindBlockLoopDev(diskId, offset, sizeLimit, loopPath);
-    LOGI("BindBlockLoopDev done ret=%{public}d", ret);
+    LOGW("BindBlockLoopDev done diskId=%{public}s ret=%{public}d", diskId.c_str(), ret);
     if (ret != E_OK) {
         return E_BIND_LOOP_DEV_FAILED;
     }
@@ -1202,7 +1207,8 @@ int32_t DiskManagerProvider::CreateDmCryptVolume(const CryptParam &param, const 
         return E_PARAMS_INVALID;
     }
     const int32_t ret = DiskManager::GetInstance().CreateDmCryptVolume(param, loopPath, mapperName);
-    LOGI("CreateDmCryptVolume done ret=%{public}d", ret);
+    LOGW("CreateDmCryptVolume done loopPath=%{public}s mapperName=%{public}s ret=%{public}d",
+         loopPath.c_str(), mapperName.c_str(), ret);
     if (ret != E_OK) {
         return E_CREATE_DM_CRYPT_VOLUME_FAILED;
     }
@@ -1232,7 +1238,8 @@ int32_t DiskManagerProvider::DestroyDmCryptVolume(const std::string &mapperName)
         return E_PARAMS_INVALID;
     }
     const int32_t ret = DiskManager::GetInstance().DestroyDmCryptVolume(mapperName);
-    LOGI("DestroyDmCryptVolume done ret=%{public}d", ret);
+    LOGW("DestroyDmCryptVolume done mapperName=%{public}s ret=%{public}d",
+         mapperName.c_str(), ret);
     if (ret != E_OK) {
         return E_DESTROY_DM_CRYPT_VOLUME_FAILED;
     }
@@ -1261,7 +1268,7 @@ int32_t DiskManagerProvider::UnbindBlockLoopDev(const std::string &loopPath)
         return E_PARAMS_INVALID;
     }
     const int32_t ret = DiskManager::GetInstance().UnbindBlockLoopDev(loopPath);
-    LOGI("UnbindBlockLoopDev done ret=%{public}d", ret);
+    LOGW("UnbindBlockLoopDev done loopPath=%{public}s ret=%{public}d", loopPath.c_str(), ret);
     if (ret != E_OK) {
         return E_UNBIND_LOOP_DEV_FAILED;
     }
@@ -1297,7 +1304,8 @@ int32_t DiskManagerProvider::MountVolumeByPath(const std::string &diskId, const 
         return E_PARAMS_INVALID;
     }
     const int32_t ret = DiskManager::GetInstance().MountVolumeByPath(diskId, volPath, param);
-    LOGI("MountVolumeByPath done ret=%{public}d", ret);
+    LOGW("MountVolumeByPath done diskId=%{public}s volPath=%{public}s ret=%{public}d",
+         diskId.c_str(), volPath.c_str(), ret);
     if (ret != E_OK) {
         return E_MOUNT_VOL_BY_PATH_FAILED;
     }
@@ -1331,7 +1339,8 @@ int32_t DiskManagerProvider::UmountVolumeByPath(const std::string &diskId, const
         return E_PARAMS_INVALID;
     }
     const int32_t ret = DiskManager::GetInstance().UmountVolumeByPath(diskId, volPath);
-    LOGI("UmountVolumeByPath done ret=%{public}d", ret);
+    LOGW("UmountVolumeByPath done diskId=%{public}s volPath=%{public}s ret=%{public}d",
+         diskId.c_str(), volPath.c_str(), ret);
     if (ret != E_OK) {
         return E_UMOUNT_VOL_BY_PATH_FAILED;
     }
@@ -1381,7 +1390,8 @@ int32_t DiskManagerProvider::MountDmDevice(const std::string &diskId, const std:
         return E_PARAMS_INVALID;
     }
     const int32_t ret = DiskManager::GetInstance().MountDmDevice(diskId, dmPath, dstPath, fsType, mountParam);
-    LOGI("MountDmDevice done ret=%{public}d", ret);
+    LOGW("MountDmDevice done diskId=%{public}s dmPath=%{public}s ret=%{public}d",
+         diskId.c_str(), dmPath.c_str(), ret);
     return ret;
 #else
     LOGI("MountDmDevice: <<< EXIT <<< not support");
@@ -1418,7 +1428,8 @@ int32_t DiskManagerProvider::FormatDmDevice(const std::string &diskId, const std
         return E_PARAMS_INVALID;
     }
     const int32_t ret = DiskManager::GetInstance().FormatDmDevice(diskId, dmPath, fsType);
-    LOGI("FormatDmDevice done ret=%{public}d", ret);
+    LOGW("FormatDmDevice done diskId=%{public}s dmPath=%{public}s ret=%{public}d",
+         diskId.c_str(), dmPath.c_str(), ret);
     return ret;
 #else
     LOGI("FormatDmDevice: <<< EXIT <<< not support");

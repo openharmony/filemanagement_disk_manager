@@ -565,7 +565,8 @@ void MountDiscoveredVolume(const std::string &volId, const std::string &diskId, 
         }
         return;
     }
-    LOGI("MountDiscoveredVolume EXIT SUCCESS");
+    LOGW("MountDiscoveredVolume EXIT SUCCESS volId=%{public}s, diskId=%{public}s",
+         volId.c_str(), diskId.c_str());
 }
 
 // 拼分区名：nvme 盘名以数字结尾，需加 'p' 分隔再追加分区号（nvme1n1→nvme1n1p1）；
