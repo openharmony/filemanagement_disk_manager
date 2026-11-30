@@ -2728,9 +2728,11 @@ bool DiskManager::IsVolumeMounted(const std::string &diskId, int32_t partitionNu
         if (GetVolumeById(item, external) != E_OK) {
             continue;
         }
-        // DAMAGED 卷不算挂载中，允许 FormatPartition 修复损坏分区
-        if (external.GetPartitionNum() == partitionNum && external.GetState() != UNMOUNTED &&
-            external.GetState() != DAMAGED) {
+        // DAMAGED 卷无挂载点且无法回到 UMOUNTED，不应拦截格式化（与 IsDiskNotReady 语义对齐）；
+        // REPAIR_FINISH_FAIL 表示数据盘修复失败，卷已无有效挂载点，格式化应放行。
+        const int32_t state = external.GetState();
+        if (external.GetPartitionNum() == partitionNum && state != UNMOUNTED &&
+            state != DAMAGED && state != REPAIR_FINISH_FAIL) {
             LOGE("volume status is not unmounted, id=%{public}s", item.c_str());
             return true;
         }

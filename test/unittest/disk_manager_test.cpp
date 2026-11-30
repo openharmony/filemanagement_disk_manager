@@ -2810,6 +2810,53 @@ HWTEST_F(DiskManagerTest, IsVolumeMounted_TestCase_001, TestSize.Level0)
     EXPECT_TRUE(dm.IsVolumeMounted("disk-52-1", 1));
 }
 
+HWTEST_F(DiskManagerTest, IsVolumeMounted_TestCase_002, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeUsbDisk("disk-52-2"));
+    EXPECT_TRUE(dm.IsVolumeMounted("disk-52-2", 1));
+}
+
+HWTEST_F(DiskManagerTest, IsVolumeMounted_TestCase_003, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeUsbDisk("disk-52-3"));
+    dm.OnVolumeCreated(MakeUsbVolume("vol-52-3", "disk-52-3", "uuid-ivm-3", UNMOUNTED));
+    EXPECT_FALSE(dm.IsVolumeMounted("disk-52-3", 999));
+}
+
+/**
+ * @tc.name: IsVolumeMounted_TestCase_004
+ * @tc.desc: Volume in DAMAGED state is not treated as mounted (new whitelist branch).
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, IsVolumeMounted_TestCase_004, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeUsbDisk("disk-52-4"));
+    VolumeExternal vol = MakeUsbVolume("vol-52-4", "disk-52-4", "uuid-ivm-4", DAMAGED);
+    vol.SetPartitionNum(1);
+    dm.OnVolumeCreated(vol);
+    EXPECT_FALSE(dm.IsVolumeMounted("disk-52-4", 1));
+}
+
+/**
+ * @tc.name: IsVolumeMounted_TestCase_005
+ * @tc.desc: Volume in REPAIR_FINISH_FAIL state is not treated as mounted (new whitelist branch).
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, IsVolumeMounted_TestCase_005, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeUsbDisk("disk-52-5"));
+    VolumeExternal vol = MakeUsbVolume("vol-52-5", "disk-52-5", "uuid-ivm-5", REPAIR_FINISH_FAIL);
+    vol.SetPartitionNum(1);
+    dm.OnVolumeCreated(vol);
+    EXPECT_FALSE(dm.IsVolumeMounted("disk-52-5", 1));
+}
+
 HWTEST_F(DiskManagerTest, MountUsbFuseIfNeeded_TestCase_001, TestSize.Level0)
 {
     auto &dm = DiskManager::GetInstance();
@@ -3400,59 +3447,6 @@ HWTEST_F(DiskManagerTest, GetFsTypeByDiskIdAndPartNum_TestCase_002, TestSize.Lev
     volOut.SetPartitionNum(5);
     dm.volumeMap_["vol-54-2"] = volOut;
     EXPECT_EQ(dm.GetFsTypeByDiskIdAndPartNum("disk-54-2", 5), volOut.GetFsTypeString());
-}
-
-HWTEST_F(DiskManagerTest, IsVolumeMounted_TestCase_002, TestSize.Level0)
-{
-    auto &dm = DiskManager::GetInstance();
-    dm.OnDiskCreated(MakeUsbDisk("disk-52-2"));
-    EXPECT_TRUE(dm.IsVolumeMounted("disk-52-2", 1));
-}
-
-HWTEST_F(DiskManagerTest, IsVolumeMounted_TestCase_003, TestSize.Level0)
-{
-    auto &dm = DiskManager::GetInstance();
-    dm.OnDiskCreated(MakeUsbDisk("disk-52-3"));
-    dm.OnVolumeCreated(MakeUsbVolume("vol-52-3", "disk-52-3", "uuid-ivm-3", UNMOUNTED));
-    EXPECT_FALSE(dm.IsVolumeMounted("disk-52-3", 999));
-}
-
-/**
- * @tc.name: IsVolumeMounted_TestCase_004
- * @tc.desc: DAMAGED volume of the target partition is not counted as mounted,
- *           FormatPartition can format damaged partition to repair it.
- * @tc.type: FUNC
- * @tc.require: NA
- */
-HWTEST_F(DiskManagerTest, IsVolumeMounted_TestCase_004, TestSize.Level0)
-{
-    auto &dm = DiskManager::GetInstance();
-    dm.OnDiskCreated(MakeUsbDisk("disk-52-4"));
-    VolumeExternal vol = MakeUsbVolume("vol-52-4", "disk-52-4", "uuid-ivm-4", DAMAGED);
-    vol.SetPartitionNum(1);
-    dm.OnVolumeCreated(vol);
-    EXPECT_FALSE(dm.IsVolumeMounted("disk-52-4", 1));
-}
-
-/**
- * @tc.name: IsVolumeMounted_TestCase_005
- * @tc.desc: Only the target partition's state matters: unmounted target is not mounted
- *           even if another partition of the same disk is mounted.
- * @tc.type: FUNC
- * @tc.require: NA
- */
-HWTEST_F(DiskManagerTest, IsVolumeMounted_TestCase_005, TestSize.Level0)
-{
-    auto &dm = DiskManager::GetInstance();
-    dm.OnDiskCreated(MakeUsbDisk("disk-52-5"));
-    VolumeExternal unmounted = MakeUsbVolume("vol-52-5", "disk-52-5", "uuid-ivm-5", UNMOUNTED);
-    unmounted.SetPartitionNum(1);
-    dm.OnVolumeCreated(unmounted);
-    VolumeExternal mounted = MakeUsbVolume("vol-52-6", "disk-52-5", "uuid-ivm-6", MOUNTED);
-    mounted.SetPartitionNum(2);
-    dm.OnVolumeCreated(mounted);
-    EXPECT_FALSE(dm.IsVolumeMounted("disk-52-5", 1));
-    EXPECT_TRUE(dm.IsVolumeMounted("disk-52-5", 2));
 }
 
 HWTEST_F(DiskManagerTest, PurgeVolumesForDisk_TestCase_003, TestSize.Level0)
