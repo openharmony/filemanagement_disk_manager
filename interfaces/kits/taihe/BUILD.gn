@@ -14,6 +14,7 @@
 import("//build/config/components/ets_frontend/ets2abc_config.gni")
 import("//build/ohos.gni")
 import("//build/ohos/taihe_idl/taihe.gni")
+import("//foundation/filemanagement/disk_manager/disk_manager.gni")
 
 subsystem_name = "filemanagement"
 part_name = "disk_manager"
@@ -103,6 +104,10 @@ taihe_shared_library("volume_manager_taihe") {
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
   ]
+
+  if (pc_device_enable) {
+    defines += [ "PC_MANAGER" ]
+  }
 }
 
 generate_static_abc("volume_manager_taihe_abc") {

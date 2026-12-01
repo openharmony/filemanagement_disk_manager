@@ -411,21 +411,6 @@ int32_t DiskManagerClient::GetLocalDiskInfos(std::vector<LocalDiskInfo> &infos)
     return dm.GetLocalDiskInfos(infos);
 }
 
-int32_t DiskManagerClient::GetDiskSerialNumber(const std::string &sysPath, std::string &serialNumber)
-{
-    LOGI("GetDiskSerialNumber enter");
-    sptr<IDiskManager> proxy;
-    int32_t err = ConnectIfPresent(proxy);
-    if (err == E_SERVICE_IS_NULLPTR) {
-        return E_NON_EXIST;
-    }
-    if (err != E_OK) {
-        return err;
-    }
-    IDiskManager &dm = *proxy;
-    return dm.GetDiskSerialNumber(sysPath, serialNumber);
-}
-
 int32_t DiskManagerClient::GetDiskPowerCycleCount(const std::string &sysPath, int32_t &powerCycleCount)
 {
     LOGI("GetDiskPowerCycleCount enter");

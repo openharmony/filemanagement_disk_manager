@@ -606,6 +606,12 @@ taihe::array<ohos::file::volumeManager::ExternalVolumeInfo> GetExternalVolumeInf
 
 taihe::array<ohos::file::volumeManager::LocalDiskInfo> GetLocalDiskInfosSync()
 {
+#ifndef PC_MANAGER
+    LOGI("GetLocalDiskInfosSync: not supported on non-PC");
+    OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_DEVICENOTSUPPORT);
+    return taihe::array<ohos::file::volumeManager::LocalDiskInfo>::make(
+        0, ohos::file::volumeManager::LocalDiskInfo{});
+#endif
     if (!OHOS::DiskManager::VerifyCallerPermission(
         OHOS::DiskManager::PERMISSION_GET_STORAGE_VOLUME_INFO)) {
         OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_PERMISSION);
@@ -634,25 +640,13 @@ taihe::array<ohos::file::volumeManager::LocalDiskInfo> GetLocalDiskInfosSync()
         taihe::copy_data_t{}, taiheDisks.data(), taiheDisks.size());
 }
 
-taihe::string GetDiskSerialNumberSync(taihe::string_view sysPath)
-{
-    if (!OHOS::DiskManager::VerifyCallerPermission(
-        OHOS::DiskManager::PERMISSION_ACCESS_DISK_PHY_INFO)) {
-        OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_PERMISSION);
-        return taihe::string("");
-    }
-    std::string serial;
-    std::string path(static_cast<const char *>(sysPath.data()), sysPath.size());
-    int32_t errNum = OHOS::DiskManager::DiskManagerClient::GetInstance().GetDiskSerialNumber(path, serial);
-    if (errNum != OHOS::E_OK) {
-        OHOS::StorageTaiheError::SetStorageTaiheError(errNum);
-        return taihe::string("");
-    }
-    return taihe::string(serial);
-}
-
 int32_t GetDiskPowerCycleCountSync(taihe::string_view sysPath)
 {
+#ifndef PC_MANAGER
+    LOGI("GetDiskPowerCycleCountSync: not supported on non-PC");
+    OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_DEVICENOTSUPPORT);
+    return 0;
+#endif
     if (!OHOS::DiskManager::VerifyCallerPermission(
         OHOS::DiskManager::PERMISSION_ENTERPRISE_MANAGE_DISK)) {
         OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_PERMISSION);
@@ -670,6 +664,11 @@ int32_t GetDiskPowerCycleCountSync(taihe::string_view sysPath)
 
 int32_t GetDiskPowerOnHoursSync(taihe::string_view sysPath)
 {
+#ifndef PC_MANAGER
+    LOGI("GetDiskPowerOnHoursSync: not supported on non-PC");
+    OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_DEVICENOTSUPPORT);
+    return 0;
+#endif
     if (!OHOS::DiskManager::VerifyCallerPermission(
         OHOS::DiskManager::PERMISSION_ENTERPRISE_MANAGE_DISK)) {
         OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_PERMISSION);
@@ -722,7 +721,6 @@ TH_EXPORT_CPP_API_GetExternalVolumeInfosSync(ANI::VolumeManager::GetExternalVolu
 
 // Public API exports：本地磁盘硬件信息查询（PC 产品，since 26.1.0）
 TH_EXPORT_CPP_API_GetLocalDiskInfosSync(ANI::VolumeManager::GetLocalDiskInfosSync);
-TH_EXPORT_CPP_API_GetDiskSerialNumberSync(ANI::VolumeManager::GetDiskSerialNumberSync);
 TH_EXPORT_CPP_API_GetDiskPowerCycleCountSync(ANI::VolumeManager::GetDiskPowerCycleCountSync);
 TH_EXPORT_CPP_API_GetDiskPowerOnHoursSync(ANI::VolumeManager::GetDiskPowerOnHoursSync);
 // NOLINTEND

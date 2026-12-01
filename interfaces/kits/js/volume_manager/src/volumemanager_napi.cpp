@@ -72,7 +72,6 @@ napi_value VolumeManagerExport(napi_env env, napi_value exports)
         DECLARE_NAPI_FUNCTION("getExternalVolumeInfos", GetExternalVolumeInfos),
         // Public API：本地磁盘硬件信息查询（PC 产品，since 26.1.0）
         DECLARE_NAPI_FUNCTION("getLocalDiskInfos", GetLocalDiskInfos),
-        DECLARE_NAPI_FUNCTION("getDiskSerialNumber", GetDiskSerialNumber),
         DECLARE_NAPI_FUNCTION("getDiskPowerCycleCount", GetDiskPowerCycleCount),
         DECLARE_NAPI_FUNCTION("getDiskPowerOnHours", GetDiskPowerOnHours),
 #ifdef HMDFS_FILE_MANAGER

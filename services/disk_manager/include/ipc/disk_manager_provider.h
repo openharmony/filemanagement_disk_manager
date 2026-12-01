@@ -24,7 +24,6 @@
 #include "external_volume_info.h"
 #include "local_disk_info.h"
 #include "disk_hardware_reader.h"
-#include "smart_reader.h"
 #include "system_ability.h"
 #include "system_ability_definition.h"
 #include "timer.h"
@@ -88,7 +87,6 @@ public:
 
     // Public API: local disk hardware info query (PC products only)
     int32_t GetLocalDiskInfos(std::vector<LocalDiskInfo> &infos) override;
-    int32_t GetDiskSerialNumber(const std::string &sysPath, std::string &serialNumber) override;
     int32_t GetDiskPowerCycleCount(const std::string &sysPath, int32_t &powerCycleCount) override;
     int32_t GetDiskPowerOnHours(const std::string &sysPath, int32_t &powerOnHours) override;
 
