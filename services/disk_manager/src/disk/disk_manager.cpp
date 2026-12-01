@@ -900,7 +900,7 @@ int32_t DiskManager::Mount(const std::string &volumeId, const MountParam &mountP
     if (!devPath.empty() && volumeId.find("vol-crypt-") == 0) {
         MountParam param;
         param.SetReadOnly(volExternal.GetMountFlag());
-        return MountVolumeByPath(volExternal.GetDiskId(), devPath, param);
+        return dfx.Finish(MountVolumeByPath(volExternal.GetDiskId(), devPath, param));
     }
     const int32_t mountErr = MountVolumeEntry(volExternal, volumeId, mountParam.GetReadOnly());
     {
