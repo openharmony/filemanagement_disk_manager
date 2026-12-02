@@ -27,6 +27,7 @@ copy_taihe_idl("copy_taihe") {
 ohos_taihe("run_taihe") {
   taihe_generated_file_path = "$taihe_generated_file_path"
   deps = [ ":copy_taihe" ]
+  use_ats = true
   outputs = [
     "$taihe_generated_file_path/src/ohos.file.volumeManager.ani.cpp",
     "$taihe_generated_file_path/src/ohos.file.volumeManager.abi.c",
@@ -107,7 +108,7 @@ taihe_shared_library("volume_manager_taihe") {
 
 generate_static_abc("volume_manager_taihe_abc") {
   base_url = "$taihe_generated_file_path"
-  files = [ "$taihe_generated_file_path/@ohos.file.volumeManager.ets" ]
+  files = [ "$taihe_generated_file_path/@ohos.file.volumeManager.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/volume_manager_taihe_abc.abc"
   dependencies = [ ":run_taihe" ]
