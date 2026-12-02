@@ -489,32 +489,6 @@ ohos_unittest("disk_hardware_reader_test") {
   part_name = "disk_manager"
 }
 
-ohos_unittest("smart_reader_test") {
-  module_out_path = "/disk_manager/disk_manager"
-  use_exceptions = true
-
-  sources = [
-    "smart_reader_test.cpp",
-    "//foundation/filemanagement/disk_manager/services/disk_manager/src/disk/smart_reader.cpp",
-    "//foundation/filemanagement/disk_manager/services/disk_manager/src/disk/disk_hardware_reader.cpp",
-    "//foundation/filemanagement/disk_manager/interfaces/innerkits/src/local_disk_info.cpp",
-    "//foundation/filemanagement/disk_manager/utils/src/disk_manager_utils.cpp",
-  ]
-
-  configs = [ ":disk_manager_unittest_common" ]
-
-  external_deps = [
-    "c_utils:utils",
-    "googletest:gtest_main",
-    "hilog:libhilog",
-    "ipc:ipc_single",
-    "json:nlohmann_json_static",
-  ]
-
-  subsystem_name = "filemanagement"
-  part_name = "disk_manager"
-}
-
 ohos_unittest("crypt_param_test") {
   module_out_path = "/disk_manager/disk_manager"
   use_exceptions = true
@@ -818,7 +792,6 @@ ohos_unittest("disk_manager_provider_test") {
     "//foundation/filemanagement/disk_manager/utils/src/disk_manager_utils.cpp",
     "//foundation/filemanagement/disk_manager/utils/src/ipc_caller_auth.cpp",
     "//foundation/filemanagement/disk_manager/services/disk_manager/src/disk/disk_hardware_reader.cpp",
-    "//foundation/filemanagement/disk_manager/services/disk_manager/src/disk/smart_reader.cpp",
     "//foundation/filemanagement/disk_manager/services/disk_manager/src/disk/disk_manager.cpp",
     "//foundation/filemanagement/disk_manager/services/disk_manager/src/dfx/disk_manager_dfx_types.cpp",
     "//foundation/filemanagement/disk_manager/services/disk_manager/src/dfx/disk_manager_radar.cpp",
@@ -1115,7 +1088,6 @@ group("disk_manager_ut") {
     ":external_volume_info_test",
     ":local_disk_info_test",
     ":disk_hardware_reader_test",
-    ":smart_reader_test",
     ":crypt_param_test",
     ":mount_param_test",
     ":partition_types_test",

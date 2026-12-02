@@ -1517,47 +1517,6 @@ HWTEST_F(DiskManagerClientTest, GetLocalDiskInfosTest002, TestSize.Level1)
 }
 
 /**
- * @tc.name: GetDiskSerialNumberTest001
- * @tc.desc: 测试 GetDiskSerialNumber 在 SA 未运行时返回 E_NON_EXIST。
- * @tc.type: FUNC
- * @tc.require: NA
- */
-HWTEST_F(DiskManagerClientTest, GetDiskSerialNumberTest001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GetDiskSerialNumberTest001 Start";
-
-    DiskManagerClient &client = DiskManagerClient::GetInstance();
-    client.ResetProxy();
-    std::string serial;
-    int32_t ret = client.GetDiskSerialNumber("/sys/block/nvme0n1", serial);
-    EXPECT_EQ(ret, E_NON_EXIST);
-
-    GTEST_LOG_(INFO) << "GetDiskSerialNumberTest001 End";
-}
-
-/**
- * @tc.name: GetDiskSerialNumberTest002
- * @tc.desc: 测试 GetDiskSerialNumber 在 SA 可用时转发到 stub，预期返回 E_OK。
- * @tc.type: FUNC
- * @tc.require: NA
- */
-HWTEST_F(DiskManagerClientTest, GetDiskSerialNumberTest002, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GetDiskSerialNumberTest002 Start";
-
-    EXPECT_CALL(*samMock_, CheckSystemAbility(An<int32_t>())).WillOnce(Return(dmStubMock_));
-    EXPECT_CALL(*dmStubMock_, GetDiskSerialNumber(_, _)).WillOnce(Return(E_OK));
-
-    DiskManagerClient &client = DiskManagerClient::GetInstance();
-    client.ResetProxy();
-    std::string serial;
-    int32_t ret = client.GetDiskSerialNumber("/sys/block/nvme0n1", serial);
-    EXPECT_EQ(ret, E_OK);
-
-    GTEST_LOG_(INFO) << "GetDiskSerialNumberTest002 End";
-}
-
-/**
  * @tc.name: GetDiskPowerCycleCountTest001
  * @tc.desc: 测试 GetDiskPowerCycleCount 在 SA 未运行时返回 E_NON_EXIST。
  * @tc.type: FUNC

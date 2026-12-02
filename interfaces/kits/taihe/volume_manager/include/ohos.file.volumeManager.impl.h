@@ -56,7 +56,6 @@ taihe::array<ohos::file::volumeManager::ExternalVolumeInfo> GetExternalVolumeInf
 
 // Public API：本地磁盘硬件信息查询（PC 产品，since 26.1.0）
 taihe::array<ohos::file::volumeManager::LocalDiskInfo> GetLocalDiskInfosSync();
-taihe::string GetDiskSerialNumberSync(taihe::string_view sysPath);
 int32_t GetDiskPowerCycleCountSync(taihe::string_view sysPath);
 int32_t GetDiskPowerOnHoursSync(taihe::string_view sysPath);
 } // namespace ANI::VolumeManager

@@ -65,7 +65,6 @@ public:
 
     /* ---------- Public API：本地磁盘硬件信息查询（PC 产品，normal 权限） ---------- */
     int32_t GetLocalDiskInfos(std::vector<LocalDiskInfo> &infos);
-    int32_t GetDiskSerialNumber(const std::string &sysPath, std::string &serialNumber);
     int32_t GetDiskPowerCycleCount(const std::string &sysPath, int32_t &powerCycleCount);
     int32_t GetDiskPowerOnHours(const std::string &sysPath, int32_t &powerOnHours);
 

@@ -1415,6 +1415,11 @@ static NVal MakeLocalDiskJsArray(napi_env env, const std::vector<LocalDiskInfo> 
 
 napi_value GetLocalDiskInfos(napi_env env, napi_callback_info info)
 {
+#ifndef PC_MANAGER
+    LOGI("GetLocalDiskInfos: not supported on non-PC");
+    NError(E_DEVICENOTSUPPORT).ThrowErr(env);
+    return nullptr;
+#endif
     if (!VerifyCallerPermission(PERMISSION_GET_STORAGE_VOLUME_INFO)) {
         NError(E_PERMISSION).ThrowErr(env);
         return nullptr;
@@ -1442,45 +1447,13 @@ napi_value GetLocalDiskInfos(napi_env env, napi_callback_info info)
     return NAsyncWorkPromise(env, thisVar).Schedule("GetLocalDiskInfos", cbExec, cbComplete).val_;
 }
 
-napi_value GetDiskSerialNumber(napi_env env, napi_callback_info info)
-{
-    if (!VerifyCallerPermission(PERMISSION_ACCESS_DISK_PHY_INFO)) {
-        NError(E_PERMISSION).ThrowErr(env);
-        return nullptr;
-    }
-    NFuncArg funcArg(env, info);
-    if (!funcArg.InitArgs((int)NARG_CNT::ONE)) {
-        NError(E_PARAMS).ThrowErr(env);
-        return nullptr;
-    }
-    bool succ = false;
-    std::unique_ptr<char[]> sysPathBuf;
-    std::tie(succ, sysPathBuf, std::ignore) = NVal(env, funcArg[(int)NARG_POS::FIRST]).ToUTF8String();
-    if (!succ) {
-        NError(E_PARAMS).ThrowErr(env);
-        return nullptr;
-    }
-    auto sysPath = std::make_shared<std::string>(sysPathBuf.get());
-    auto serialOut = std::make_shared<std::string>();
-    auto cbExec = [sysPath, serialOut]() -> NError {
-        int32_t errNum = DiskManagerClient::GetInstance().GetDiskSerialNumber(*sysPath, *serialOut);
-        if (errNum != E_OK) {
-            return NError(Convert2JsErrNum(errNum));
-        }
-        return NError(ERRNO_NOERR);
-    };
-    auto cbComplete = [serialOut](napi_env env, NError err) -> NVal {
-        if (err) {
-            return {env, err.GetNapiErr(env)};
-        }
-        return NVal::CreateUTF8String(env, *serialOut);
-    };
-    NVal thisVar(env, funcArg.GetThisVar());
-    return NAsyncWorkPromise(env, thisVar).Schedule("GetDiskSerialNumber", cbExec, cbComplete).val_;
-}
-
 napi_value GetDiskPowerCycleCount(napi_env env, napi_callback_info info)
 {
+#ifndef PC_MANAGER
+    LOGI("GetDiskPowerCycleCount: not supported on non-PC");
+    NError(E_DEVICENOTSUPPORT).ThrowErr(env);
+    return nullptr;
+#endif
     if (!VerifyCallerPermission(PERMISSION_ENTERPRISE_MANAGE_DISK)) {
         NError(E_PERMISSION).ThrowErr(env);
         return nullptr;
@@ -1518,6 +1491,11 @@ napi_value GetDiskPowerCycleCount(napi_env env, napi_callback_info info)
 
 napi_value GetDiskPowerOnHours(napi_env env, napi_callback_info info)
 {
+#ifndef PC_MANAGER
+    LOGI("GetDiskPowerOnHours: not supported on non-PC");
+    NError(E_DEVICENOTSUPPORT).ThrowErr(env);
+    return nullptr;
+#endif
     if (!VerifyCallerPermission(PERMISSION_ENTERPRISE_MANAGE_DISK)) {
         NError(E_PERMISSION).ThrowErr(env);
         return nullptr;
@@ -1585,7 +1563,6 @@ static napi_property_descriptor g_properties[] = {
     DECLARE_NAPI_FUNCTION("getExternalVolumeInfos", GetExternalVolumeInfos),
     // Public API：本地磁盘硬件信息查询（PC 产品，since 26.1.0）
     DECLARE_NAPI_FUNCTION("getLocalDiskInfos", GetLocalDiskInfos),
-    DECLARE_NAPI_FUNCTION("getDiskSerialNumber", GetDiskSerialNumber),
     DECLARE_NAPI_FUNCTION("getDiskPowerCycleCount", GetDiskPowerCycleCount),
     DECLARE_NAPI_FUNCTION("getDiskPowerOnHours", GetDiskPowerOnHours),
 #ifdef HMDFS_FILE_MANAGER

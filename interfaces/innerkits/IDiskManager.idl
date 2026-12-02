@@ -81,7 +81,6 @@ interface OHOS.DiskManager.IDiskManager {
 
     /* ---------- Public API：本地磁盘硬件信息查询（PC 产品，normal 权限） ---------- */
     [ipccode 53] void GetLocalDiskInfos([out] LocalDiskInfo[] infos);
-    [ipccode 54] void GetDiskSerialNumber([in] String sysPath, [out] String serialNumber);
     [ipccode 55] void GetDiskPowerCycleCount([in] String sysPath, [out] int powerCycleCount);
     [ipccode 56] void GetDiskPowerOnHours([in] String sysPath, [out] int powerOnHours);
 

@@ -63,7 +63,6 @@ public:
     MOCK_METHOD(int32_t, GetExternalDiskInfos, (std::vector<ExternalDiskInfo> &vecOfDiskInfo));
     MOCK_METHOD(int32_t, GetExternalVolumeInfos, (std::vector<ExternalVolumeInfo> &vecOfVolInfo));
     MOCK_METHOD(int32_t, GetLocalDiskInfos, (std::vector<LocalDiskInfo> &infos));
-    MOCK_METHOD(int32_t, GetDiskSerialNumber, (const std::string &sysPath, std::string &serialNumber));
     MOCK_METHOD(int32_t, GetDiskPowerCycleCount, (const std::string &sysPath, int32_t &powerCycleCount));
     MOCK_METHOD(int32_t, GetDiskPowerOnHours, (const std::string &sysPath, int32_t &powerOnHours));
     MOCK_METHOD(int32_t, BindBlockLoopDev,
