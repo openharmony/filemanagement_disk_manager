@@ -46,6 +46,9 @@ constexpr int32_t DFX_STAGE_EJECT = 61;
 constexpr int32_t DFX_STAGE_BURN = 62;
 constexpr int32_t DFX_STAGE_CREATE_ISO_IMAGE = 63;
 constexpr int32_t DFX_STAGE_CDROM_DISCOVER = 64;
+constexpr int32_t DFX_STAGE_CHECK = 65;
+constexpr int32_t DFX_STAGE_REPAIR = 66;
+constexpr int32_t DFX_STAGE_PARTITION = 67;
 
 // Must fit tools[] dump from volume op diag (cmd/ret/exitCode/output).
 constexpr size_t DFX_TRUNCATE_MAX_LEN = 2048;
@@ -74,6 +77,9 @@ enum class VolumeOpType : int32_t {
     EJECT = 21,
     BURN = 22,
     CREATE_ISO_IMAGE = 23,
+    CHECK = 24,
+    REPAIR = 25,
+    PARTITION = 26,
 };
 
 enum class AutoMountSkipReason : int32_t {
