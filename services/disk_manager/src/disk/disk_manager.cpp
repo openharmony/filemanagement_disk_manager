@@ -3045,6 +3045,10 @@ int32_t DiskManager::BindBlockLoopDev(const std::string &diskId, uint64_t offset
         return dfx.Finish(E_BIND_LOOP_DEV_FAILED);
     }
     std::vector<std::string> tempInfo = SplitRawDumpToLines(output[0]);
+    if (tempInfo.empty()) {
+        LOGE("BindBlockLoopDev failed: parsed output empty, diskId=%{public}s", diskId.c_str());
+        return dfx.Finish(E_BIND_LOOP_DEV_FAILED);
+    }
     loopPath = tempInfo[0];
     std::string volId = "vol-crypt-" + loopPath.substr(loopPath.find_last_of('/') + 1);
     VolumeCore vc(volId, 0, diskId);

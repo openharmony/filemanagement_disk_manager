@@ -250,34 +250,38 @@ int32_t StorageDaemonAdapter::FormatVolume(const std::string &devPath, const std
     }
     const int32_t ret = storageDaemon_->FormatVolume(devPath, fsType, diskPath, partitionType, partitionNum);
     LOGI("FormatVolume exit ret=%{public}d", ret);
-    return ret;
+    return FinishDaemonOp("StorageDaemonAdapter::FormatVolume", DFX_STAGE_FORMAT, VolumeOpType::FORMAT, ret, info);
 }
 
 int32_t StorageDaemonAdapter::Check(const std::string &devPath, const std::string &fsType, bool autoFix)
 {
     LOGI("Check enter, devPath=%{public}s, fsType=%{public}s, autoFix=%{public}d", devPath.c_str(), fsType.c_str(),
          static_cast<int32_t>(autoFix));
+    VolumeReportInfo info;
+    info.WithDevPath(devPath).WithFsType(fsType);
     int32_t err = EnsureProxyReady();
     if (err != E_OK) {
         LOGE("Check exit err=%{public}d (proxy not ready)", err);
-        return err;
+        return FinishDaemonOp("StorageDaemonAdapter::Check", DFX_STAGE_CHECK, VolumeOpType::CHECK, err, info);
     }
     const int32_t ret = storageDaemon_->Check(devPath, fsType, autoFix);
     LOGI("Check exit ret=%{public}d", ret);
-    return ret;
+    return FinishDaemonOp("StorageDaemonAdapter::Check", DFX_STAGE_CHECK, VolumeOpType::CHECK, ret, info);
 }
 
 int32_t StorageDaemonAdapter::Repair(const std::string &devPath, const std::string &fsType)
 {
     LOGI("Repair enter, devPath=%{public}s, fsType=%{public}s", devPath.c_str(), fsType.c_str());
+    VolumeReportInfo info;
+    info.WithDevPath(devPath).WithFsType(fsType);
     int32_t err = EnsureProxyReady();
     if (err != E_OK) {
         LOGE("Repair exit err=%{public}d (proxy not ready)", err);
-        return err;
+        return FinishDaemonOp("StorageDaemonAdapter::Repair", DFX_STAGE_REPAIR, VolumeOpType::REPAIR, err, info);
     }
     const int32_t ret = storageDaemon_->Repair(devPath, fsType);
     LOGI("Repair exit ret=%{public}d", ret);
-    return ret;
+    return FinishDaemonOp("StorageDaemonAdapter::Repair", DFX_STAGE_REPAIR, VolumeOpType::REPAIR, ret, info);
 }
 
 int32_t StorageDaemonAdapter::SetLabel(const std::string &devPath, const std::string &fsType, const std::string &label)
@@ -347,15 +351,18 @@ int32_t StorageDaemonAdapter::MountFuseDevice(const std::string &mountPath, int3
 int32_t StorageDaemonAdapter::Partition(const std::string &diskPath, const std::string &partitionType)
 {
     LOGI("Partition enter, diskPath=%{public}s, partitionType=%{public}s", diskPath.c_str(), partitionType.c_str());
+    VolumeReportInfo info;
+    info.WithDevPath(diskPath);
     int32_t err = EnsureProxyReady();
     if (err != E_OK) {
         LOGE("Partition exit err=%{public}d (proxy not ready), diskPath=%{public}s", err, diskPath.c_str());
-        return err;
+        return FinishDaemonOp("StorageDaemonAdapter::Partition", DFX_STAGE_PARTITION, VolumeOpType::PARTITION, err,
+                              info);
     }
     const int32_t ret = storageDaemon_->Partition(diskPath, partitionType);
     LOGI("Partition exit ret=%{public}d, diskPath=%{public}s, partitionType=%{public}s", ret, diskPath.c_str(),
          partitionType.c_str());
-    return ret;
+    return FinishDaemonOp("StorageDaemonAdapter::Partition", DFX_STAGE_PARTITION, VolumeOpType::PARTITION, ret, info);
 }
 
 int32_t StorageDaemonAdapter::GetBlockInfoByType(const std::string &type, std::string &blockInfos,

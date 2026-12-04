@@ -5410,6 +5410,28 @@ HWTEST_F(DiskManagerTest, BindBlockLoopDev_TestCase_007, TestSize.Level0)
 }
 
 /**
+ * @tc.name: BindBlockLoopDev_TestCase_008
+ * @tc.desc: BindBlockLoopDev returns E_BIND_LOOP_DEV_FAILED when output[0] is empty (parsed lines empty).
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, BindBlockLoopDev_TestCase_008, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "BindBlockLoopDev_TestCase_008 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeUsbDisk("disk-8-bld-8"));
+    std::string loopPath;
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    // output 非空但 output[0] 为空字符串，SplitRawDumpToLines 返回空，触发越界保护
+    EXPECT_CALL(sdAdapter, ExecuteCommand(_, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(E_OK),
+            SetArgReferee<2>(std::vector<std::string>{""}), Return(E_OK)));
+    EXPECT_EQ(dm.BindBlockLoopDev("disk-8-bld-8", 2048, 1048576, loopPath), E_BIND_LOOP_DEV_FAILED);
+    EXPECT_TRUE(loopPath.empty());
+    GTEST_LOG_(INFO) << "BindBlockLoopDev_TestCase_008 End";
+}
+
+/**
  * @tc.name: IsVolumeBind_EmptyVolumeIds_TestCase_001
  * @tc.desc: IsVolumeBind returns false when disk has no volumes.
  * @tc.type: FUNC
