@@ -92,7 +92,8 @@ private:
     StorageDaemonAdapter();
     ~StorageDaemonAdapter();
 
-    int32_t EnsureProxyReady();
+    /** 取得可用的 storage_daemon 代理副本：锁内拷贝、锁外 IPC，避免业务方法与死亡回调置空 proxy 的竞争。 */
+    int32_t EnsureProxyReady(sptr<StorageDaemon::IStorageDaemon> &proxy);
     int32_t ResetSdProxy();
 
     sptr<StorageDaemon::IStorageDaemon> storageDaemon_;

@@ -38,6 +38,13 @@ DiskManagerClient &DiskManagerClient::GetInstance()
 }
 
 namespace {
+/*
+ * LoadSystemAbility 回调的本地兜底上界，并非实际等待时长：
+ * - samgr 侧保证拉起结果最迟回调（默认 4s，穿戴产品开 SAMGR_ENABLE_EXTEND_LOAD_TIMEOUT 为 12s，
+ *   见 samgr base_system_ability_manager.cpp 的 CHECK_LOADED_DELAY_TIME），成功则 SA 注册即回调，
+ *   正常路径远小于本值；
+ * - 本值仅防御 samgr 回调异常丢失导致条件变量无限等待的极端场景，不参与正常时延。
+ */
 constexpr int32_t SA_LOAD_WAIT_TIMEOUT_MS = 30000;
 constexpr int32_t IPC_OK = 0;
 
@@ -131,10 +138,12 @@ int32_t DiskManagerClient::ConnectIfPresent(sptr<IDiskManager> &proxy)
 
 int32_t DiskManagerClient::Connect(sptr<IDiskManager> &proxy)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (diskManager_ != nullptr) {
-        proxy = diskManager_;
-        return E_OK;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (diskManager_ != nullptr) {
+            proxy = diskManager_;
+            return E_OK;
+        }
     }
     SystemAbilityManagerClient &samClient = SystemAbilityManagerClient::GetInstance();
     sptr<ISystemAbilityManager> sam = samClient.GetSystemAbilityManager();
@@ -164,6 +173,11 @@ int32_t DiskManagerClient::Connect(sptr<IDiskManager> &proxy)
             LOGE("Connect LoadSystemAbility object == nullptr");
             return E_REMOTE_IS_NULLPTR;
         }
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (diskManager_ != nullptr) {
+        proxy = diskManager_;
+        return E_OK;
     }
     return InitProxyLocked(object, proxy);
 }

@@ -81,7 +81,7 @@ adapter LOGI exit
 
 ## StorageDaemonAdapter 纯透传层
 
-`StorageDaemonAdapter` 是单例 + `NoCopyable`，每个方法结构：`EnsureProxyReady()` → `storageDaemon_->Xxx(...)` → `LOGI enter/exit`。
+`StorageDaemonAdapter` 是单例 + `NoCopyable`，每个方法结构：`EnsureProxyReady(proxy)`（锁内拷贝代理副本）→ 锁外 `proxy->Xxx(...)` → `LOGI enter/exit`。连接管理防竞争设计：`Connect` 三段式（锁内查缓存 → 锁外 samgr 建连 → 锁内双检发布，竞态败者移除自己刚创建的 death recipient）；`EnsureProxyReady` 缓存未命中时锁外建连、成功后锁内再取副本（防建连瞬间死亡回调置空）。
 
 | 特征 | 说明 |
 |------|------|
@@ -115,7 +115,7 @@ adapter LOGI exit
 
 ## 死亡监听
 
-`SdDeathRecipient` 实现 `IRemoteObject::DeathRecipient`，`OnRemoteDied` 重置 `storageDaemon_` proxy 为 nullptr。storage_daemon 崩溃后，下次调用 `EnsureProxyReady` 会重新 `GetSystemAbility(5004)`。
+`SdDeathRecipient` 实现 `IRemoteObject::DeathRecipient`，`OnRemoteDied` 重置 `storageDaemon_` proxy 为 nullptr。storage_daemon 崩溃后，下次调用 `EnsureProxyReady` 会重新 `GetSystemAbility(5004)`。`ResetSdProxy` 持锁移除并清空 `storageDaemon_` 与 `deathRecipient_`（幂等）；业务方法持锁内拷贝的副本在锁外 IPC，daemon 崩溃时副本调用返回 IPC 错误而非空指针崩溃。`DiskManagerClient::Connect` 同为三段式：`LoadSystemAbility` 等待（本地兜底上界 `SA_LOAD_WAIT_TIMEOUT_MS`，实际由 samgr 拉起回调时延决定：非穿戴默认 4s / 穿戴 12s，成功路径毫秒级）在锁外，不阻塞死亡回调与其他业务线程。
 
 ## 动态 so 扩展
 
