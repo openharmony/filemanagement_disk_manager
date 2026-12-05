@@ -223,6 +223,13 @@ ohos_unittest("disk_manager_server_test") {
   module_out_path = "/disk_manager/disk_manager"
   use_exceptions = true
 
+  # 编译了 disk_manager.cpp 的 UT target 必须开 integer_overflow：
+  # 无 sanitize 时溢出回绕（如 startSector*512 = 2^70 mod 2^64 = 0 恰好通过对齐检查），
+  # 溢出防御用例会"歪打正着"返回 E_PARAMS_INVALID 造成假绿（对齐 storage_service 仓既有规范）
+  sanitize = {
+    integer_overflow = true
+  }
+
   sources = [
     "disk_manager_test.cpp",
     "//foundation/filemanagement/disk_manager/services/disk_manager/src/disk/disk_manager.cpp",

@@ -2284,6 +2284,53 @@ HWTEST_F(DiskManagerTest, GetPartitionTable_TestCase_003, TestSize.Level0)
 }
 
 /**
+ * @tc.name: GetPartitionTable_TestCase_008
+ * @tc.desc: GetPartitionTable skips partition entries with abnormal sector count.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, GetPartitionTable_TestCase_008, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "GetPartitionTable_TestCase_008 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeUsbDisk("disk-57-6"));
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, GetPartitionTableInfo(_, _)).WillOnce(DoAll(
+        SetArgReferee<1>("Sector size (logical/physical): 512/512 bytes\n"
+                         "First usable sector is 34, last usable sector is 1000000\n"
+                         "Partitions will be aligned on 2048-sector boundaries\n"
+                         "Number  Start (sector)    End (sector)  Size       Code  Name\n"
+                         "   1            0    4611686018427387904   fake       0700  forged\n"
+                         "   2       999999            2048   fake       0700  reversed\n"
+                         "   3         2048          999999   fake       0700  primary\n"),
+        Return(ERR_OK)));
+    PartitionTableInfo info;
+    EXPECT_EQ(dm.GetPartitionTable("disk-57-6", info), E_OK);
+    EXPECT_EQ(info.GetPartitionCount(), 1);
+    GTEST_LOG_(INFO) << "GetPartitionTable_TestCase_008 End";
+}
+
+/* Table-level sectorSize above the safe bound: the whole table is discarded. */
+HWTEST_F(DiskManagerTest, GetPartitionTable_TestCase_010, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "GetPartitionTable_TestCase_010 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeUsbDisk("disk-57-8"));
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, GetPartitionTableInfo(_, _)).WillOnce(DoAll(
+        SetArgReferee<1>("Sector size (logical/physical): 65537/512 bytes\n"
+                         "First usable sector is 34, last usable sector is 1000000\n"
+                         "Partitions will be aligned on 2048-sector boundaries\n"
+                         "Number  Start (sector)    End (sector)  Size       Code  Name\n"
+                         "   1         2048          999999   fake       0700  primary\n"),
+        Return(ERR_OK)));
+    PartitionTableInfo info;
+    EXPECT_EQ(dm.GetPartitionTable("disk-57-8", info), E_OK);
+    EXPECT_EQ(info.GetPartitionCount(), 0);
+    GTEST_LOG_(INFO) << "GetPartitionTable_TestCase_010 End";
+}
+
+/**
  * @tc.name: CreatePartition_TestCase_001
  * @tc.desc: CreatePartition with non-existent disk returns E_NON_EXIST.
  * @tc.type: FUNC
@@ -3225,6 +3272,50 @@ HWTEST_F(DiskManagerTest, IsParamsValid_TestCase_012, TestSize.Level0)
     EXPECT_FALSE(DiskManager::GetInstance().IsParamsValid(params, info));
 }
 
+/* sectorSize non-positive: rejected by the overflow pre-check. */
+HWTEST_F(DiskManagerTest, IsParamsValid_TestCase_013, TestSize.Level0)
+{
+    PartitionTableInfo info;
+    info.SetSectorSize(0);
+    info.SetAlignSector(2048);
+    info.SetLastUsableSector(1000000);
+    PartitionParams params(1, 2048, 100000, "vfat");
+    EXPECT_FALSE(DiskManager::GetInstance().IsParamsValid(params, info));
+}
+
+/* sectorSize above MAX_SECTOR_SIZE: rejected by the overflow pre-check. */
+HWTEST_F(DiskManagerTest, IsParamsValid_TestCase_014, TestSize.Level0)
+{
+    PartitionTableInfo info;
+    info.SetSectorSize(64 * 1024 + 1);
+    info.SetAlignSector(2048);
+    info.SetLastUsableSector(1000000);
+    PartitionParams params(1, 2048, 100000, "vfat");
+    EXPECT_FALSE(DiskManager::GetInstance().IsParamsValid(params, info));
+}
+
+/* alignSector non-positive: rejected by the overflow pre-check. */
+HWTEST_F(DiskManagerTest, IsParamsValid_TestCase_015, TestSize.Level0)
+{
+    PartitionTableInfo info;
+    info.SetSectorSize(512);
+    info.SetAlignSector(0);
+    info.SetLastUsableSector(1000000);
+    PartitionParams params(1, 2048, 100000, "vfat");
+    EXPECT_FALSE(DiskManager::GetInstance().IsParamsValid(params, info));
+}
+
+/* start sector passes range checks but is not aligned. */
+HWTEST_F(DiskManagerTest, IsParamsValid_TestCase_016, TestSize.Level0)
+{
+    PartitionTableInfo info;
+    info.SetSectorSize(512);
+    info.SetAlignSector(2048);
+    info.SetLastUsableSector(1000000);
+    PartitionParams notAligned(1, 2049, 100000, "vfat");
+    EXPECT_FALSE(DiskManager::GetInstance().IsParamsValid(notAligned, info));
+}
+
 HWTEST_F(DiskManagerTest, ParsePartitionInfo_TestCase_003, TestSize.Level0)
 {
     auto &dm = DiskManager::GetInstance();
@@ -3618,7 +3709,7 @@ HWTEST_F(DiskManagerTest, Mount_TestCase_011, TestSize.Level0)
 
 /**
  * @tc.name: Mount_TestCase_012
- * @tc.desc: Mount DAMAGED volume fails and state falls back to UNMOUNTED.
+ * @tc.desc: Mount DAMAGED volume fails and state stays DAMAGED.
  * @tc.type: FUNC
  * @tc.require: NA
  */
@@ -3634,8 +3725,48 @@ HWTEST_F(DiskManagerTest, Mount_TestCase_012, TestSize.Level0)
     EXPECT_NE(dm.Mount("vol-26-7"), E_OK);
     VolumeExternal out;
     EXPECT_EQ(dm.GetVolumeById("vol-26-7", out), E_OK);
-    EXPECT_EQ(out.GetState(), UNMOUNTED);
+    EXPECT_EQ(out.GetState(), DAMAGED);
     GTEST_LOG_(INFO) << "Mount_TestCase_012 End";
+}
+
+/**
+ * @tc.name: Mount_TestCase_013
+ * @tc.desc: Mount FORMAT_FINISH_FAIL volume fails and state rolls back to state before mount.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Mount_TestCase_013, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Mount_TestCase_013 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeUsbDisk("disk-26-8"));
+    VolumeExternal vol = MakeUsbVolume("vol-26-8", "disk-26-8", "uuid-mt-13", FORMAT_FINISH_FAIL);
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Mount(_, _, _, _, _)).WillOnce(Return(E_DAEMON_IPC_FAILED));
+    EXPECT_NE(dm.Mount("vol-26-8"), E_OK);
+    VolumeExternal out;
+    EXPECT_EQ(dm.GetVolumeById("vol-26-8", out), E_OK);
+    EXPECT_EQ(out.GetState(), FORMAT_FINISH_FAIL);
+    GTEST_LOG_(INFO) << "Mount_TestCase_013 End";
+}
+
+/* Internal f2fs volume: check failure during mount sets REPAIR_FINISH_FAIL, the rollback keeps it. */
+HWTEST_F(DiskManagerTest, Mount_TestCase_014, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Mount_TestCase_014 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeSsdDisk("disk-26-9"));
+    VolumeExternal vol = MakeUsbVolume("vol-26-9", "disk-26-9", "uuid-mt-14", FORMAT_FINISH_FAIL);
+    vol.SetFsType(static_cast<int32_t>(F2FS));
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Check(_, _, _)).WillOnce(Return(E_DAEMON_IPC_FAILED));
+    VolumeExternal out;
+    EXPECT_NE(dm.Mount("vol-26-9"), E_OK);
+    EXPECT_EQ(dm.GetVolumeById("vol-26-9", out), E_OK);
+    EXPECT_EQ(out.GetState(), REPAIR_FINISH_FAIL);
+    GTEST_LOG_(INFO) << "Mount_TestCase_014 End";
 }
 
 HWTEST_F(DiskManagerTest, Partition_TestCase_004, TestSize.Level0)
@@ -3700,6 +3831,50 @@ HWTEST_F(DiskManagerTest, CreatePartition_TestCase_005, TestSize.Level0)
     auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
     EXPECT_CALL(sdAdapter, CreatePartition(_, _, _, _, _)).WillOnce(Return(E_DAEMON_IPC_FAILED));
     EXPECT_EQ(dm.CreatePartition("disk-58-6", params), E_CREATE_PARTITION_ERROR);
+}
+
+/**
+ * @tc.name: CreatePartition_TestCase_006
+ * @tc.desc: CreatePartition rejects overflow sector params without calling daemon.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, CreatePartition_TestCase_006, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeUsbDisk("disk-58-7"));
+    dm.OnVolumeCreated(MakeUsbVolume("vol-58-4", "disk-58-7", "uuid-cp-6", UNMOUNTED));
+    PartitionTableInfo info;
+    info.SetSectorSize(512);
+    info.SetAlignSector(32768);
+    info.SetLastUsableSector(0x4000000000000FDELL);
+    dm.partitionTableMap_["disk-58-7"] = info;
+    PartitionParams params(0, 0x2000000000000000LL, 0x4000000000000000LL, "vfat");
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, CreatePartition(_, _, _, _, _)).Times(0);
+    EXPECT_EQ(dm.CreatePartition("disk-58-7", params), E_PARAMS_INVALID);
+}
+
+/**
+ * @tc.name: CreatePartition_TestCase_008
+ * @tc.desc: CreatePartition with negative sector is rejected by overflow pre-check.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, CreatePartition_TestCase_008, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeUsbDisk("disk-58-9"));
+    dm.OnVolumeCreated(MakeUsbVolume("vol-58-6", "disk-58-9", "uuid-cp-8", UNMOUNTED));
+    PartitionTableInfo info;
+    info.SetSectorSize(512);
+    info.SetAlignSector(2048);
+    info.SetLastUsableSector(1000000);
+    dm.partitionTableMap_["disk-58-9"] = info;
+    PartitionParams params(1, -1, 100000, "vfat");
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, CreatePartition(_, _, _, _, _)).Times(0);
+    EXPECT_EQ(dm.CreatePartition("disk-58-9", params), E_PARAMS_INVALID);
 }
 
 HWTEST_F(DiskManagerTest, DeletePartition_TestCase_003, TestSize.Level0)

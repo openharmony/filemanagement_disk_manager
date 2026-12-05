@@ -103,6 +103,18 @@ int32_t ParseSysfsInt(const std::string &str, int base)
     }
     return static_cast<int32_t>(result);
 }
+
+/*
+ * SD/MMC vendor：key 为 SD 协会 CID Manufacturer ID（manfid，非 USB VID），查表见 disk.cpp。
+ * 仅写入 Disk::vendor_ 时转换，内部链路与 extraInfo 保留原始值。
+ */
+constexpr const char *MMC_DEV_PREFIX = "mmcblk";
+
+std::string ResolveVendorForDisplay(const std::string &devName, const std::string &rawVendor)
+{
+    return devName.find(MMC_DEV_PREFIX) != 0 ? rawVendor : ResolveMmcVendorName(rawVendor);
+}
+
 #ifdef CDC_STORAGE
 // it will be decoupled to the car odm
 const std::string CDC_DVRDISK_CONFIG_PATH = "/system/etc/disk_manager/cdc_dvrdisk_config";
@@ -396,7 +408,8 @@ void UpsertDiskAndPublishEvent(const UeventEnv &env,
             diskForEvent.SetExtraInfo(BlockInfoToVolumeExtraInfo(blockInfo));
         }
     }
-    diskForEvent.SetVendor(blockInfo.vendor);
+    // vendor_ 赋值时转换，内部链路与 extraInfo 保留原始值
+    diskForEvent.SetVendor(ResolveVendorForDisplay(env.devName, blockInfo.vendor));
     diskForEvent.SetPartitionType(tableType);
     diskForEvent.SetVendorId(ParseSysfsInt(usbInfo.vid, HEX_BASE));
     diskForEvent.SetProductId(ParseSysfsInt(usbInfo.pid, HEX_BASE));

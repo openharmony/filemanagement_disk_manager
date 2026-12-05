@@ -590,6 +590,54 @@ HWTEST_F(UeventBootstrapTest, UpsertDisk_ReadExtDiskInfoSuccess_TestCase_005, Te
     EXPECT_EQ(ret, DiskManagerErrNo::E_OK);
 }
 
+/* MMC vendor: manfid sysfs text (0x%06x, e.g. "0x000003") resolves to the vendor name for display. */
+HWTEST_F(UeventBootstrapTest, UpsertDisk_MmcVendorMapped_TestCase_007, TestSize.Level0)
+{
+    UeventEnv env = MakeUenv("add", 179, 0, "/devices/mmcblk0", "disk", "block", "mmcblk0");
+    EXPECT_CALL(DiskManager::GetInstance(), HasDisk(_))
+        .WillOnce(Return(false));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), CreateBlockDeviceNode(_, _, _, _))
+        .WillOnce(Return(E_OK))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadPartitionTable(_, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(std::string("DISK 179 0 gpt\n")), SetArgReferee<2>(0), Return(E_OK)));
+    EXPECT_CALL(DiskManager::GetInstance(), ReplacePartitionsForDisk(_, _))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(BlockInfoTable::GetInstance(), TryCopyByDiskId(_, _))
+        .WillOnce(Invoke([](const std::string &, BlockInfo &out) {
+            out.sizeBytes = 1024;
+            out.vendor = "0x000003";
+            return true;
+        }));
+    EXPECT_CALL(BlockInfoTable::GetInstance(), ToJsonStringWithExtrasImpl(_, _))
+        .WillOnce(Return(std::string("{\"vendor\":\"0x000003\"}")));
+    EXPECT_CALL(BlockInfoTable::GetInstance(), ReadExtDiskInfoFromDaemon(_, _))
+        .WillOnce(Return(-1));
+    Disk capturedDisk;
+    EXPECT_CALL(DiskManager::GetInstance(), OnDiskCreated(_))
+        .WillOnce(Invoke([&capturedDisk](const Disk &disk) {
+            capturedDisk = disk;
+            return E_OK;
+        }));
+    EXPECT_CALL(CommonEventPublisher::GetInstance(), PublishDiskChangeImpl(_, _))
+        .Times(1);
+    EXPECT_CALL(DiskManager::GetInstance(), GetDiskById(_, _))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(DiskManager::GetInstance(), OnVolumeCreated(_))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadMetadata(_, _, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(std::string("test-uuid")),
+                        SetArgReferee<2>(std::string("")),
+                        SetArgReferee<3>(std::string("")),
+                        Return(E_OK)));
+    EXPECT_CALL(DiskManager::GetInstance(), UpdateVolumeMetadata(_, _, _, _))
+        .WillOnce(Return(E_OK));
+    ExpectIsPartitioningFalse();
+    int32_t ret = UeventBootstrap::HandleDiskAdd(env);
+    EXPECT_EQ(ret, DiskManagerErrNo::E_OK);
+    EXPECT_EQ(capturedDisk.GetVendor(), "SanDisk");
+}
+
 HWTEST_F(UeventBootstrapTest, UpsertDisk_MatchConfigSuccess_TestCase_006, TestSize.Level0)
 {
     DiskConfig cfg("/devices/usb*", "usb", USB_FLAG);
