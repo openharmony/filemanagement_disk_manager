@@ -23,6 +23,7 @@
 #include <gmock/gmock.h>
 
 #include "ipc_types.h"
+#include "istorage_daemon.h"
 
 namespace OHOS {
 namespace DiskManager {
@@ -70,7 +71,7 @@ public:
     MOCK_METHOD(int32_t, FormatPartition,
         (const std::string &devPath, const std::string &fsType,
          const std::string &volumeName, const std::vector<std::string> &cmd, bool quickFormat));
-    MOCK_METHOD(int32_t, EnsureProxyReady, ());
+    MOCK_METHOD(int32_t, EnsureProxyReady, (sptr<StorageDaemon::IStorageDaemon> &proxy));
     MOCK_METHOD(int32_t, ResetSdProxy, ());
     MOCK_METHOD(int32_t, Erase, (const std::string &devPath));
     MOCK_METHOD(int32_t, Eject, (const std::string &devName));

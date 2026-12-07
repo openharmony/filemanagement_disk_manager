@@ -65,43 +65,67 @@ StorageDaemonAdapter::~StorageDaemonAdapter() {}
 int32_t StorageDaemonAdapter::Connect()
 {
     LOGD("Connect start");
-    if (storageDaemon_ == nullptr) {
-        auto sam = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-        if (sam == nullptr) {
-            LOGE("Connect samgr nullptr");
-            return E_SA_IS_NULLPTR;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (storageDaemon_ != nullptr) {
+            LOGD("Connect end, proxy already ready");
+            return E_OK;
         }
-        auto object = sam->GetSystemAbility(STORAGE_MANAGER_DAEMON_ID);
-        if (object == nullptr) {
-            LOGE("Connect remote object nullptr");
-            return E_REMOTE_IS_NULLPTR;
-        }
-        storageDaemon_ = iface_cast<StorageDaemon::IStorageDaemon>(object);
-        if (storageDaemon_ == nullptr) {
-            LOGE("Connect iface_cast failed");
-            return E_SERVICE_IS_NULLPTR;
-        }
-        deathRecipient_ = new (std::nothrow) SdDeathRecipient();
-        if (deathRecipient_ == nullptr) {
-            LOGE("Connect death recipient OOM");
-            return E_DEATH_RECIPIENT_IS_NULLPTR;
-        }
-        storageDaemon_->AsObject()->AddDeathRecipient(deathRecipient_);
     }
+    auto sam = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    if (sam == nullptr) {
+        LOGE("Connect samgr nullptr");
+        return E_SA_IS_NULLPTR;
+    }
+    auto object = sam->GetSystemAbility(STORAGE_MANAGER_DAEMON_ID);
+    if (object == nullptr) {
+        LOGE("Connect remote object nullptr");
+        return E_REMOTE_IS_NULLPTR;
+    }
+    auto daemon = iface_cast<StorageDaemon::IStorageDaemon>(object);
+    if (daemon == nullptr) {
+        LOGE("Connect iface_cast failed");
+        return E_SERVICE_IS_NULLPTR;
+    }
+    sptr<SdDeathRecipient> recipient = new (std::nothrow) SdDeathRecipient();
+    if (recipient == nullptr) {
+        LOGE("Connect death recipient OOM");
+        return E_DEATH_RECIPIENT_IS_NULLPTR;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (storageDaemon_ != nullptr) {
+        daemon->AsObject()->RemoveDeathRecipient(recipient);
+        LOGD("Connect end, proxy already ready");
+        return E_OK;
+    }
+    if (!daemon->AsObject()->AddDeathRecipient(recipient)) {
+        LOGE("Connect add death recipient failed");
+        return E_ADD_DEATH_RECIPIENT_FAILED;
+    }
+    storageDaemon_ = daemon;
+    deathRecipient_ = recipient;
     LOGD("Connect end");
     return E_OK;
 }
 
-int32_t StorageDaemonAdapter::EnsureProxyReady()
+int32_t StorageDaemonAdapter::EnsureProxyReady(sptr<StorageDaemon::IStorageDaemon> &proxy)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (storageDaemon_ != nullptr) {
+            proxy = storageDaemon_;
+            return E_OK;
+        }
+    }
     int32_t err = Connect();
     if (err != E_OK) {
         return err;
     }
+    std::lock_guard<std::mutex> lock(mutex_);
     if (storageDaemon_ == nullptr) {
         return E_SERVICE_IS_NULLPTR;
     }
+    proxy = storageDaemon_;
     return E_OK;
 }
 
@@ -109,10 +133,11 @@ int32_t StorageDaemonAdapter::ResetSdProxy()
 {
     LOGI("ResetSdProxy");
     std::lock_guard<std::mutex> lock(mutex_);
-    if (storageDaemon_ != nullptr && storageDaemon_->AsObject() != nullptr) {
+    if (storageDaemon_ != nullptr && storageDaemon_->AsObject() != nullptr && deathRecipient_ != nullptr) {
         storageDaemon_->AsObject()->RemoveDeathRecipient(deathRecipient_);
     }
     storageDaemon_ = nullptr;
+    deathRecipient_ = nullptr;
     return E_OK;
 }
 
@@ -126,12 +151,13 @@ void SdDeathRecipient::OnRemoteDied(const wptr<IRemoteObject> &remote)
 int32_t StorageDaemonAdapter::QueryUsbIsInUse(const std::string &diskPath, bool &isInUse)
 {
     LOGI("QueryUsbIsInUse enter, diskPath=%{public}s", diskPath.c_str());
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("QueryUsbIsInUse exit err=%{public}d (proxy not ready)", err);
         return err;
     }
-    const int32_t ret = storageDaemon_->QueryUsbIsInUse(diskPath, isInUse);
+    const int32_t ret = proxy->QueryUsbIsInUse(diskPath, isInUse);
     LOGI("QueryUsbIsInUse exit ret=%{public}d isInUse=%{public}d", ret, static_cast<int32_t>(isInUse));
     return ret;
 }
@@ -143,12 +169,13 @@ int32_t StorageDaemonAdapter::CreateBlockDeviceNode(const std::string &devPath,
 {
     LOGI("CreateBlockDeviceNode enter, devPath=%{public}s, mode=%{public}u, major=%{public}d, minor=%{public}d",
          devPath.c_str(), mode, major, minor);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("CreateBlockDeviceNode exit err=%{public}d (proxy not ready)", err);
         return err;
     }
-    const int32_t ret = storageDaemon_->CreateBlockDeviceNode(devPath, mode, major, minor);
+    const int32_t ret = proxy->CreateBlockDeviceNode(devPath, mode, major, minor);
     LOGI("CreateBlockDeviceNode exit ret=%{public}d", ret);
     return ret;
 }
@@ -156,12 +183,13 @@ int32_t StorageDaemonAdapter::CreateBlockDeviceNode(const std::string &devPath,
 int32_t StorageDaemonAdapter::DestroyBlockDeviceNode(const std::string &devPath)
 {
     LOGI("DestroyBlockDeviceNode enter, devPath=%{public}s", devPath.c_str());
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("DestroyBlockDeviceNode exit err=%{public}d (proxy not ready)", err);
         return err;
     }
-    const int32_t ret = storageDaemon_->DestroyBlockDeviceNode(devPath);
+    const int32_t ret = proxy->DestroyBlockDeviceNode(devPath);
     LOGI("DestroyBlockDeviceNode exit ret=%{public}d", ret);
     return ret;
 }
@@ -171,13 +199,14 @@ int32_t StorageDaemonAdapter::ReadPartitionTable(const std::string &devPath, std
     LOGI("ReadPartitionTable enter, devPath=%{public}s", devPath.c_str());
     VolumeReportInfo info;
     info.WithDevPath(devPath);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("ReadPartitionTable exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::ReadPartitionTable", DFX_STAGE_GET_PARTITION_TABLE,
                               VolumeOpType::GET_PARTITION_TABLE, err, info);
     }
-    const int32_t ret = storageDaemon_->ReadPartitionTable(devPath, output, maxVolume);
+    const int32_t ret = proxy->ReadPartitionTable(devPath, output, maxVolume);
     LOGI("ReadPartitionTable exit ret=%{public}d outputLen=%{public}zu maxVolume=%{public}d", ret, output.size(),
          maxVolume);
     return ret;
@@ -186,12 +215,13 @@ int32_t StorageDaemonAdapter::ReadPartitionTable(const std::string &devPath, std
 int32_t StorageDaemonAdapter::QueryCDStatus(const std::string &devPath, int32_t &status)
 {
     LOGI("QueryCDStatus enter, devPath=%{public}s", devPath.c_str());
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("QueryCDStatus exit err=%{public}d (proxy not ready)", err);
         return err;
     }
-    const int32_t ret = storageDaemon_->QueryCDStatus(devPath, status);
+    const int32_t ret = proxy->QueryCDStatus(devPath, status);
     LOGI("QueryCDStatus exit ret=%{public}d status=%{public}d", ret, status);
     return ret;
 }
@@ -210,12 +240,13 @@ int32_t StorageDaemonAdapter::Mount(const std::string &devPath,
          devPath.c_str(), GetAnonyString(mountPath).c_str(), fsType.c_str(), mountFlag, mountData.c_str());
     VolumeReportInfo info;
     info.WithDevPath(devPath).WithFsType(fsType);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("Mount exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::Mount", DFX_STAGE_MOUNT, VolumeOpType::MOUNT, err, info);
     }
-    const int32_t ret = storageDaemon_->Mount(devPath, mountPath, fsType, mountFlag, mountData);
+    const int32_t ret = proxy->Mount(devPath, mountPath, fsType, mountFlag, mountData);
     LOGI("Mount exit ret=%{public}d", ret);
     return ret;
 }
@@ -226,12 +257,13 @@ int32_t StorageDaemonAdapter::Unmount(const std::string &mountPath, const std::s
          GetAnonyString(mountPath).c_str(), static_cast<int32_t>(force));
     VolumeReportInfo info;
     info.WithFsType(fsType);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("Unmount exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::Unmount", DFX_STAGE_UNMOUNT, VolumeOpType::UNMOUNT, err, info);
     }
-    const int32_t ret = storageDaemon_->Unmount(mountPath, fsType, force);
+    const int32_t ret = proxy->Unmount(mountPath, fsType, force);
     LOGI("Unmount exit ret=%{public}d", ret);
     return ret;
 }
@@ -243,12 +275,13 @@ int32_t StorageDaemonAdapter::FormatVolume(const std::string &devPath, const std
     LOGI("FormatVolume enter, devPath=%{public}s, fsType=%{public}s", devPath.c_str(), fsType.c_str());
     VolumeReportInfo info;
     info.WithDevPath(devPath).WithFsType(fsType);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("FormatVolume exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::FormatVolume", DFX_STAGE_FORMAT, VolumeOpType::FORMAT, err, info);
     }
-    const int32_t ret = storageDaemon_->FormatVolume(devPath, fsType, diskPath, partitionType, partitionNum);
+    const int32_t ret = proxy->FormatVolume(devPath, fsType, diskPath, partitionType, partitionNum);
     LOGI("FormatVolume exit ret=%{public}d", ret);
     return FinishDaemonOp("StorageDaemonAdapter::FormatVolume", DFX_STAGE_FORMAT, VolumeOpType::FORMAT, ret, info);
 }
@@ -259,12 +292,13 @@ int32_t StorageDaemonAdapter::Check(const std::string &devPath, const std::strin
          static_cast<int32_t>(autoFix));
     VolumeReportInfo info;
     info.WithDevPath(devPath).WithFsType(fsType);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("Check exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::Check", DFX_STAGE_CHECK, VolumeOpType::CHECK, err, info);
     }
-    const int32_t ret = storageDaemon_->Check(devPath, fsType, autoFix);
+    const int32_t ret = proxy->Check(devPath, fsType, autoFix);
     LOGI("Check exit ret=%{public}d", ret);
     return FinishDaemonOp("StorageDaemonAdapter::Check", DFX_STAGE_CHECK, VolumeOpType::CHECK, ret, info);
 }
@@ -274,12 +308,13 @@ int32_t StorageDaemonAdapter::Repair(const std::string &devPath, const std::stri
     LOGI("Repair enter, devPath=%{public}s, fsType=%{public}s", devPath.c_str(), fsType.c_str());
     VolumeReportInfo info;
     info.WithDevPath(devPath).WithFsType(fsType);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("Repair exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::Repair", DFX_STAGE_REPAIR, VolumeOpType::REPAIR, err, info);
     }
-    const int32_t ret = storageDaemon_->Repair(devPath, fsType);
+    const int32_t ret = proxy->Repair(devPath, fsType);
     LOGI("Repair exit ret=%{public}d", ret);
     return FinishDaemonOp("StorageDaemonAdapter::Repair", DFX_STAGE_REPAIR, VolumeOpType::REPAIR, ret, info);
 }
@@ -290,13 +325,14 @@ int32_t StorageDaemonAdapter::SetLabel(const std::string &devPath, const std::st
          GetAnonyString(label).c_str());
     VolumeReportInfo info;
     info.WithDevPath(devPath).WithFsType(fsType);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("SetLabel exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::SetLabel", DFX_STAGE_SET_VOLUME_DESCRIPTION,
                               VolumeOpType::SET_VOLUME_DESCRIPTION, err, info);
     }
-    const int32_t ret = storageDaemon_->SetLabel(devPath, fsType, label);
+    const int32_t ret = proxy->SetLabel(devPath, fsType, label);
     LOGI("SetLabel exit ret=%{public}d", ret);
     return ret;
 }
@@ -309,12 +345,13 @@ int32_t StorageDaemonAdapter::ReadMetadata(const std::string &devPath,
     LOGI("ReadMetadata enter, devPath=%{public}s", devPath.c_str());
     VolumeReportInfo info;
     info.WithDevPath(devPath);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("ReadMetadata exit err=%{public}d (proxy not ready)", err);
         return FinishMetadataOp("StorageDaemonAdapter::ReadMetadata", err, info);
     }
-    const int32_t ret = storageDaemon_->ReadMetadata(devPath, uuid, type, label);
+    const int32_t ret = proxy->ReadMetadata(devPath, uuid, type, label);
     LOGI("ReadMetadata exit ret=%{public}d uuidLen=%{public}zu type=%{public}s labelLen=%{public}zu", ret, uuid.size(),
          type.c_str(), label.size());
     info.WithFsType(type);
@@ -324,12 +361,13 @@ int32_t StorageDaemonAdapter::ReadMetadata(const std::string &devPath,
 int32_t StorageDaemonAdapter::GetCapacity(const std::string &devPath, int64_t &totalSize, int64_t &freeSize)
 {
     LOGI("GetCapacity enter, devPath=%{public}s", devPath.c_str());
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("GetCapacity exit err=%{public}d (proxy not ready)", err);
         return err;
     }
-    const int32_t ret = storageDaemon_->GetCapacity(devPath, totalSize, freeSize);
+    const int32_t ret = proxy->GetCapacity(devPath, totalSize, freeSize);
     LOGI("GetCapacity exit ret=%{public}d totalSize=%{public}" PRId64 " freeSize=%{public}" PRId64, ret, totalSize,
          freeSize);
     return ret;
@@ -338,12 +376,13 @@ int32_t StorageDaemonAdapter::GetCapacity(const std::string &devPath, int64_t &t
 int32_t StorageDaemonAdapter::MountFuseDevice(const std::string &mountPath, int32_t &fuseFd)
 {
     LOGI("MountFuseDevice enter, mountPath=%{public}s", GetAnonyString(mountPath).c_str());
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("MountFuseDevice exit err=%{public}d (proxy not ready)", err);
         return err;
     }
-    const int32_t ret = storageDaemon_->MountFuseDevice(mountPath, fuseFd);
+    const int32_t ret = proxy->MountFuseDevice(mountPath, fuseFd);
     LOGI("MountFuseDevice exit ret=%{public}d fuseFd=%{public}d", ret, fuseFd);
     return ret;
 }
@@ -353,13 +392,14 @@ int32_t StorageDaemonAdapter::Partition(const std::string &diskPath, const std::
     LOGI("Partition enter, diskPath=%{public}s, partitionType=%{public}s", diskPath.c_str(), partitionType.c_str());
     VolumeReportInfo info;
     info.WithDevPath(diskPath);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("Partition exit err=%{public}d (proxy not ready), diskPath=%{public}s", err, diskPath.c_str());
         return FinishDaemonOp("StorageDaemonAdapter::Partition", DFX_STAGE_PARTITION, VolumeOpType::PARTITION, err,
                               info);
     }
-    const int32_t ret = storageDaemon_->Partition(diskPath, partitionType);
+    const int32_t ret = proxy->Partition(diskPath, partitionType);
     LOGI("Partition exit ret=%{public}d, diskPath=%{public}s, partitionType=%{public}s", ret, diskPath.c_str(),
          partitionType.c_str());
     return FinishDaemonOp("StorageDaemonAdapter::Partition", DFX_STAGE_PARTITION, VolumeOpType::PARTITION, ret, info);
@@ -369,13 +409,14 @@ int32_t StorageDaemonAdapter::GetBlockInfoByType(const std::string &type, std::s
                                                  const std::string &diskId)
 {
     LOGI("GetBlockInfoByType enter, type=%{public}s", type.c_str());
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("GetBlockInfoByType exit err=%{public}d (proxy not ready)", err);
         blockInfos.clear();
         return err;
     }
-    const ErrCode ret = storageDaemon_->GetBlockInfoByType(type, diskId, blockInfos);
+    const ErrCode ret = proxy->GetBlockInfoByType(type, diskId, blockInfos);
     LOGI("GetBlockInfoByType exit ret=%{public}d bytes=%{public}zu", static_cast<int32_t>(ret), blockInfos.size());
     return static_cast<int32_t>(ret);
 }
@@ -385,13 +426,14 @@ int32_t StorageDaemonAdapter::GetPartitionTableInfo(const std::string &devPath, 
     LOGI("GetPartitionTableInfo enter, devPath=%{public}s", devPath.c_str());
     VolumeReportInfo info;
     info.WithDevPath(devPath);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("GetPartitionTableInfo exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::GetPartitionTableInfo", DFX_STAGE_GET_PARTITION_TABLE,
                               VolumeOpType::GET_PARTITION_TABLE, err, info);
     }
-    const int32_t ret = storageDaemon_->GetPartitionTableInfo(devPath, execRet);
+    const int32_t ret = proxy->GetPartitionTableInfo(devPath, execRet);
     LOGI("GetPartitionTableInfo exit ret=%{public}d", ret);
     return ret;
 }
@@ -402,13 +444,14 @@ int32_t StorageDaemonAdapter::CreatePartition(const std::string &devPath, int32_
     LOGI("CreatePartition enter, devPath=%{public}s, partitionNum=%{public}d", devPath.c_str(), partitionNum);
     VolumeReportInfo info;
     info.WithDevPath(devPath);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("CreatePartition exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::CreatePartition", DFX_STAGE_CREATE_PARTITION,
                               VolumeOpType::CREATE_PARTITION, err, info);
     }
-    const int32_t ret = storageDaemon_->CreatePartition(devPath, partitionNum, startSector, endSector, typeCode);
+    const int32_t ret = proxy->CreatePartition(devPath, partitionNum, startSector, endSector, typeCode);
     LOGI("CreatePartition exit ret=%{public}d", ret);
     return ret;
 }
@@ -420,13 +463,14 @@ int32_t StorageDaemonAdapter::DeletePartition(const std::string &devPath, const 
          devPath.c_str(), diskId.c_str(), partitionNum);
     VolumeReportInfo info;
     info.WithDevPath(devPath).WithDiskId(diskId);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("DeletePartition exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::DeletePartition", DFX_STAGE_DELETE_PARTITION,
                               VolumeOpType::DELETE_PARTITION, err, info);
     }
-    const int32_t ret = storageDaemon_->DeletePartitionInfo(devPath, diskId, partitionNum);
+    const int32_t ret = proxy->DeletePartitionInfo(devPath, diskId, partitionNum);
     LOGI("DeletePartition exit ret=%{public}d", ret);
     return ret;
 }
@@ -439,13 +483,14 @@ int32_t StorageDaemonAdapter::FormatPartition(const std::string &devPath, const 
          devPath.c_str(), fsType.c_str(), volumeName.c_str());
     VolumeReportInfo info;
     info.WithDevPath(devPath).WithFsType(fsType);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("FormatPartition exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::FormatPartition", DFX_STAGE_FORMAT_PARTITION,
                               VolumeOpType::FORMAT_PARTITION, err, info);
     }
-    const int32_t ret = storageDaemon_->FormatPartition(devPath, fsType, volumeName, cmd, quickFormat);
+    const int32_t ret = proxy->FormatPartition(devPath, fsType, volumeName, cmd, quickFormat);
     LOGI("FormatPartition exit ret=%{public}d", ret);
     return ret;
 }
@@ -455,12 +500,13 @@ int32_t StorageDaemonAdapter::Erase(const std::string &devPath)
     LOGI("Erase enter, devPath=%{public}s", devPath.c_str());
     VolumeReportInfo info;
     info.WithDevPath(devPath);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("Erase exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::Erase", DFX_STAGE_ERASE, VolumeOpType::ERASE, err, info);
     }
-    const int32_t ret = storageDaemon_->Erase(devPath);
+    const int32_t ret = proxy->Erase(devPath);
     LOGI("Erase exit ret=%{public}d", ret);
     return ret;
 }
@@ -470,12 +516,13 @@ int32_t StorageDaemonAdapter::Eject(const std::string &devName)
     LOGI("Eject enter, devName=%{public}s", devName.c_str());
     VolumeReportInfo info;
     info.WithDevPath(devName);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("Eject exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::Eject", DFX_STAGE_EJECT, VolumeOpType::EJECT, err, info);
     }
-    const int32_t ret = storageDaemon_->Eject(devName);
+    const int32_t ret = proxy->Eject(devName);
     LOGI("Eject exit ret=%{public}d", ret);
     return ret;
 }
@@ -488,13 +535,14 @@ int32_t StorageDaemonAdapter::CreateIsoImage(const std::string &devPath,
     LOGI("CreateIsoImage enter, devPath=%{public}s, fsType=%{public}s", devPath.c_str(), fsType.c_str());
     VolumeReportInfo info;
     info.WithDevPath(devPath).WithFsType(fsType);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("CreateIsoImage exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::CreateIsoImage", DFX_STAGE_CREATE_ISO_IMAGE,
                               VolumeOpType::CREATE_ISO_IMAGE, err, info);
     }
-    const int32_t ret = storageDaemon_->CreateIsoImage(devPath, filePath, fsType, mountPath);
+    const int32_t ret = proxy->CreateIsoImage(devPath, filePath, fsType, mountPath);
     LOGI("CreateIsoImage exit ret=%{public}d", ret);
     return ret;
 }
@@ -507,12 +555,13 @@ int32_t StorageDaemonAdapter::Burn(const std::string &devPath,
         devPath.c_str(), burnOptions.c_str(), fsType.c_str());
     VolumeReportInfo info;
     info.WithDevPath(devPath).WithFsType(fsType);
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("Burn exit err=%{public}d (proxy not ready)", err);
         return FinishDaemonOp("StorageDaemonAdapter::Burn", DFX_STAGE_BURN, VolumeOpType::BURN, err, info);
     }
-    const int32_t ret = storageDaemon_->Burn(devPath, burnOptions, fsType);
+    const int32_t ret = proxy->Burn(devPath, burnOptions, fsType);
     LOGI("Burn exit ret=%{public}d", ret);
     return ret;
 }
@@ -520,12 +569,13 @@ int32_t StorageDaemonAdapter::Burn(const std::string &devPath,
 int32_t StorageDaemonAdapter::GetVolumeOpProcess(const std::string &volumeId, int32_t &progressPct)
 {
     LOGI("GetVolumeOpProcess enter, volumeId=%{public}s", volumeId.c_str());
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("GetVolumeOpProcess exit err=%{public}d (proxy not ready)", err);
         return err;
     }
-    const int32_t ret = storageDaemon_->GetVolumeOpProcess(volumeId, progressPct);
+    const int32_t ret = proxy->GetVolumeOpProcess(volumeId, progressPct);
     LOGI("GetVolumeOpProcess exit ret=%{public}d, progressPct=%{public}d", ret, progressPct);
     return ret;
 }
@@ -533,12 +583,13 @@ int32_t StorageDaemonAdapter::GetVolumeOpProcess(const std::string &volumeId, in
 int32_t StorageDaemonAdapter::GetDiskSize(const std::string &devName, uint64_t &size)
 {
     LOGI("GetDiskSize enter, devName=%{public}s", devName.c_str());
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("GetDiskSize exit err=%{public}d (proxy not ready)", err);
         return err;
     }
-    const int32_t ret = storageDaemon_->GetDiskSize(devName, size);
+    const int32_t ret = proxy->GetDiskSize(devName, size);
     LOGI("GetDiskSize exit ret=%{public}d size=%{public}" PRIu64, ret, size);
     return ret;
 }
@@ -546,12 +597,13 @@ int32_t StorageDaemonAdapter::GetDiskSize(const std::string &devName, uint64_t &
 int32_t StorageDaemonAdapter::ExecuteCommand(const std::vector<std::string> &cmd, int32_t &execRet,
                                              std::vector<std::string> &output)
 {
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("ExecuteCommand exit err=%{public}d (proxy not ready)", err);
         return err;
     }
-    const int32_t ret = storageDaemon_->ExecuteCommand(cmd, execRet, output);
+    const int32_t ret = proxy->ExecuteCommand(cmd, execRet, output);
     if (ret != E_OK) {
         LOGE("ExecuteCommand: exec failed, ret=%{public}d", ret);
         return DISK_MGR_ERR;
@@ -574,13 +626,14 @@ int32_t StorageDaemonAdapter::CreateDmLinear(const std::string &sourceDevPath,
     LOGI("CreateDmLinear enter, source=%{public}s, start=%{public}llu, count=%{public}llu",
          sourceDevPath.c_str(),
          static_cast<unsigned long long>(startSector), static_cast<unsigned long long>(sectorCount));
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("CreateDmLinear exit err=%{public}d (proxy not ready)", err);
         return err;
     }
     uint64_t dmDevVal = 0;
-    const ErrCode ret = storageDaemon_->CreateDmLinear(sourceDevPath, startSector, sectorCount, dmDevVal);
+    const ErrCode ret = proxy->CreateDmLinear(sourceDevPath, startSector, sectorCount, dmDevVal);
     dmDev = dmDevVal;
     LOGI("CreateDmLinear exit ret=%{public}d, dmDev major=%{public}u minor=%{public}u",
          static_cast<int32_t>(ret), major(dmDevVal), minor(dmDevVal));
@@ -593,12 +646,13 @@ int32_t StorageDaemonAdapter::GetBurnFileList(const std::string &srcDir, int32_t
     LOGI("GetBurnFileList enter, srcDir=%{public}s offset=%{public}d pageSize=%{public}d",
          GetAnonyString(srcDir).c_str(), offset, pageSize);
     hasMore = false;
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("GetBurnFileList exit err=%{public}d (proxy not ready)", err);
         return err;
     }
-    const ErrCode ret = storageDaemon_->GetBurnFileList(srcDir, offset, pageSize, fileList, hasMore);
+    const ErrCode ret = proxy->GetBurnFileList(srcDir, offset, pageSize, fileList, hasMore);
     LOGI("GetBurnFileList exit ret=%{public}d count=%{public}zu hasMore=%{public}d",
          static_cast<int32_t>(ret), fileList.size(), hasMore);
     return static_cast<int32_t>(ret);
@@ -607,12 +661,13 @@ int32_t StorageDaemonAdapter::GetBurnFileList(const std::string &srcDir, int32_t
 int32_t StorageDaemonAdapter::GetDiskPowerCycleCount(const std::string &devName, uint64_t &powerCycleCount)
 {
     LOGI("GetDiskPowerCycleCount enter, devName=%{public}s", devName.c_str());
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("GetDiskPowerCycleCount exit err=%{public}d (proxy not ready)", err);
         return err;
     }
-    const int32_t ret = storageDaemon_->GetDiskPowerCycleCount(devName, powerCycleCount);
+    const int32_t ret = proxy->GetDiskPowerCycleCount(devName, powerCycleCount);
     LOGI("GetDiskPowerCycleCount exit ret=%{public}d count=%{public}" PRIu64, ret, powerCycleCount);
     return ret;
 }
@@ -620,12 +675,13 @@ int32_t StorageDaemonAdapter::GetDiskPowerCycleCount(const std::string &devName,
 int32_t StorageDaemonAdapter::GetDiskPowerOnHours(const std::string &devName, uint64_t &powerOnHours)
 {
     LOGI("GetDiskPowerOnHours enter, devName=%{public}s", devName.c_str());
-    int32_t err = EnsureProxyReady();
+    sptr<StorageDaemon::IStorageDaemon> proxy;
+    int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {
         LOGE("GetDiskPowerOnHours exit err=%{public}d (proxy not ready)", err);
         return err;
     }
-    const int32_t ret = storageDaemon_->GetDiskPowerOnHours(devName, powerOnHours);
+    const int32_t ret = proxy->GetDiskPowerOnHours(devName, powerOnHours);
     LOGI("GetDiskPowerOnHours exit ret=%{public}d hours=%{public}" PRIu64, ret, powerOnHours);
     return ret;
 }

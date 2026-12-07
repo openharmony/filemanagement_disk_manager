@@ -95,12 +95,30 @@ defines = [
 
 `test/mock/uevent_bootstrap_mock/` 提供三个重定向头（db/disk/notification），供 `uevent_bootstrap_test` 编译时替换依赖。
 
+samgr mock（`mock_system_ability_manager.cpp`）为**链接期符号替换**：编入测试目标 sources 后，进程内 `SystemAbilityManagerClient::GetSystemAbilityManager()` 一律走 `ISystemAbilityBase::sab` 静态注入（未注入返回 nullptr）。覆盖建连成功分支时，`GetSystemAbility` 返回本地 `IRemoteStub` mock 的 `AsObject()`：`iface_cast` 对本地 stub 走 `NewInstance` 非 proxy 分支，经 `AsInterface()` 虚调用返回 stub 自身，不依赖 proxy 侧 `BrokerDelegator` 注册；对 samgr 返回的远程 proxy 对象则查注册表，测试二进制未链 proxy 实现时必失败。该虚调用发生在系统 `libipc_single.z.so` 内，上板须保证配套（见"本地执行与板上部署"）。
+
+**本地 stub mock 的死亡监听陷阱**：`IPCObjectStub::AddDeathRecipient` 恒返回 false（本地对象不支持死亡监听），而真实 proxy 场景注册成功返回 true。业务代码若检查 `AddDeathRecipient` 返回值，`StorageDaemonMock` 须 `MOCK_METHOD` 覆写该方法、fixture SetUp 注入 `ON_CALL ... Return(true)` 默认值，失败分支用例按需覆盖为 false。另注意 OHOS RefBase 语义：`Add/RemoveDeathRecipient` 形参为 `const sptr<DeathRecipient>&`，**裸指针传参会隐式构造临时 sptr，表达式结束即触发引用计数归零销毁对象**（随后成员接管即 UAF）——DeathRecipient 对象必须先由 sptr 接管再传参。
+
+## 本地执行与板上部署
+
+**qemu-user 复验**（无板验证手段，`--target-cpu arm`/`arm64` 二进制均可）：
+
+```sh
+# sysroot/lib 放齐依赖，libc.so 兼作 /lib/ld-musl-arm.so.1（arm64 同理）
+qemu-arm-static -L <sysroot> out/rk3568/tests/unittest/disk_manager/disk_manager/<test> --gtest_filter=...
+```
+
+sysroot 关键依赖：`libc.so`（兼 loader）、`libc++.so`（prebuilts clang 对应架构目录，含 `std::__h` ABI）、`libutils.z.so`、`libipc_single.z.so`、`libipc_common.z.so`、`libsamgr_proxy.z.so`、hilog 系（libhilog/libsandboxlog/libhisysevent）、`libffrt.so`、`libbegetutil.z.so`、`libselinux.z.so`+`libpcre2.z.so`、faultloggerd 系（libunwinder/libfaultloggerd/libdfx_util/libdfx_procinfo/libbacktrace_local）、`libhitracechain.so`、`liblzma.z.so`、`libclang_rt.ubsan_minimal.so`（sanitize 构建时）。hilog 连接失败刷屏无害；读 hilog 输出或审计落盘的 DFX 用例（如 `*_ProxyNotReadyDfx_*`）在 qemu 下必失败，属环境限制非代码问题。
+
+**上板配套性红线**：含本地 `IRemoteStub` mock 的测试二进制，**必须与板上系统 `libipc_single.z.so` 同源构建**。IPC 核心头 2026-03-24（AddRefreshRecipient）与 2026-04-18（`reserved1~10` 预留虚函数）两次插入虚函数，槽位已变：旧系统库内 `BrokerRegistration::NewInstance` 按旧 vtable 槽位虚调用 exe 内新头构造的 stub 对象（`IsProxyObject`/`AsInterface`），槽位错位即 SIGSEGV——症状为 `GetSystemAbility` mock 返回后立即 Signal 11，本地配套复验（任意架构）均无法复现。上板前核对源码 sync 时间晚于板上系统镜像构建时间时，先用最新镜像环境跑一遍 mock 成功路径用例。
+
 ## 修改前检查
 
 - 新增的类/函数是否有对应 UT？
 - Mock 注入是否正确（defines 符号替换 vs 重定向头 vs 手写桩）？
 - Fuzz 是否覆盖了新的 Parcelable 或解析函数？
 - 平台特有逻辑（PC_MANAGER/CDC_STORAGE/EDM）是否在对应 define 下测试？
+- 上板跑含本地 Stub mock 的用例时，二进制与板上系统 IPC 库是否同源配套？
 
 ## 构建命令
 

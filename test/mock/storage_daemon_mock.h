@@ -28,6 +28,7 @@ namespace DiskManager {
 
 class StorageDaemonMock final : public IRemoteStub<StorageDaemon::IStorageDaemon> {
 public:
+    MOCK_METHOD1(AddDeathRecipient, bool(const sptr<IRemoteObject::DeathRecipient> &));
     MOCK_METHOD4(SendRequest, int(uint32_t code, MessageParcel &data, MessageParcel &reply, MessageOption &option));
     MOCK_METHOD2(QueryUsbIsInUse, ErrCode(const std::string &diskPath, bool &isInUse));
     MOCK_METHOD4(CreateBlockDeviceNode,

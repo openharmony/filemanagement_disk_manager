@@ -561,6 +561,7 @@ ohos_unittest("storage_daemon_adapter_test") {
 
   sources = [
     "storage_daemon_adapter_test.cpp",
+    "//foundation/filemanagement/disk_manager/test/mock/mock_system_ability_manager.cpp",
     "//foundation/filemanagement/disk_manager/services/disk_manager/src/adapter/storage_daemon_adapter.cpp",
     "//foundation/filemanagement/disk_manager/services/disk_manager/src/dfx/disk_manager_dfx_types.cpp",
     "//foundation/filemanagement/disk_manager/services/disk_manager/src/dfx/disk_manager_radar.cpp",
