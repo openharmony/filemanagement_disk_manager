@@ -81,6 +81,10 @@ ohos_shared_library("volumemanager") {
     defines += [ "PC_MANAGER" ]
   }
 
+  if (disk_manager_pc_capability_enable) {
+    defines += [ "PC_CAPABILITY_ENABLE" ]
+  }
+
   if (disk_manager_dfs_filemanager) {
     defines += [ "HMDFS_FILE_MANAGER" ]
     sources += [

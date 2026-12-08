@@ -4608,10 +4608,10 @@ HWTEST_F(DiskManagerProviderTest, GetLocalDiskInfos_PermissionDenied_001, TestSi
     g_permissionGranted = MOCK_PERMISSION_DENIED;
     DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
     std::vector<LocalDiskInfo> infos;
-#ifdef PC_MANAGER
+#ifdef PC_CAPABILITY_ENABLE
     EXPECT_EQ(provider.GetLocalDiskInfos(infos), E_PERMISSION_DENIED);
 #else
-    EXPECT_EQ(provider.GetLocalDiskInfos(infos), E_NOT_SUPPORT);
+    EXPECT_EQ(provider.GetLocalDiskInfos(infos), E_DEVICENOTSUPPORT);
 #endif
     g_permissionGranted = MOCK_PERMISSION_GRANTED;
     GTEST_LOG_(INFO) << "GetLocalDiskInfos_PermissionDenied_001 End";
@@ -4619,7 +4619,7 @@ HWTEST_F(DiskManagerProviderTest, GetLocalDiskInfos_PermissionDenied_001, TestSi
 
 /**
  * @tc.name: GetLocalDiskInfos_NotSupport_001
- * @tc.desc: GetLocalDiskInfos returns E_NOT_SUPPORT on non-PC, E_OK on PC.
+ * @tc.desc: GetLocalDiskInfos returns E_DEVICENOTSUPPORT on non-PC, E_OK on PC.
  * @tc.type: FUNC
  * @tc.require: NA
  */
@@ -4629,10 +4629,10 @@ HWTEST_F(DiskManagerProviderTest, GetLocalDiskInfos_NotSupport_001, TestSize.Lev
     DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
     std::vector<LocalDiskInfo> infos;
     auto ret = provider.GetLocalDiskInfos(infos);
-#ifdef PC_MANAGER
+#ifdef PC_CAPABILITY_ENABLE
     EXPECT_EQ(ret, E_OK);
 #else
-    EXPECT_EQ(ret, E_NOT_SUPPORT);
+    EXPECT_EQ(ret, E_DEVICENOTSUPPORT);
 #endif
     GTEST_LOG_(INFO) << "GetLocalDiskInfos_NotSupport_001 End";
 }
@@ -4649,10 +4649,10 @@ HWTEST_F(DiskManagerProviderTest, GetDiskPowerCycleCount_PermissionDenied_001, T
     g_permissionGranted = MOCK_PERMISSION_DENIED;
     DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
     int32_t count = 0;
-#ifdef PC_MANAGER
+#ifdef PC_CAPABILITY_ENABLE
     EXPECT_EQ(provider.GetDiskPowerCycleCount("/sys/block/nvme0n1", count), E_PERMISSION_DENIED);
 #else
-    EXPECT_EQ(provider.GetDiskPowerCycleCount("/sys/block/nvme0n1", count), E_NOT_SUPPORT);
+    EXPECT_EQ(provider.GetDiskPowerCycleCount("/sys/block/nvme0n1", count), E_DEVICENOTSUPPORT);
 #endif
     g_permissionGranted = MOCK_PERMISSION_GRANTED;
     GTEST_LOG_(INFO) << "GetDiskPowerCycleCount_PermissionDenied_001 End";
@@ -4660,7 +4660,7 @@ HWTEST_F(DiskManagerProviderTest, GetDiskPowerCycleCount_PermissionDenied_001, T
 
 /**
  * @tc.name: GetDiskPowerCycleCount_NotSupport_001
- * @tc.desc: GetDiskPowerCycleCount returns E_NOT_SUPPORT on non-PC.
+ * @tc.desc: GetDiskPowerCycleCount returns E_DEVICENOTSUPPORT on non-PC.
  * @tc.type: FUNC
  * @tc.require: NA
  */
@@ -4670,10 +4670,10 @@ HWTEST_F(DiskManagerProviderTest, GetDiskPowerCycleCount_NotSupport_001, TestSiz
     DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
     int32_t count = 0;
     auto ret = provider.GetDiskPowerCycleCount("/sys/block/nvme0n1", count);
-#ifdef PC_MANAGER
+#ifdef PC_CAPABILITY_ENABLE
     EXPECT_NE(ret, E_NOT_SUPPORT);
 #else
-    EXPECT_EQ(ret, E_NOT_SUPPORT);
+    EXPECT_EQ(ret, E_DEVICENOTSUPPORT);
 #endif
     GTEST_LOG_(INFO) << "GetDiskPowerCycleCount_NotSupport_001 End";
 }
@@ -4690,10 +4690,10 @@ HWTEST_F(DiskManagerProviderTest, GetDiskPowerOnHours_PermissionDenied_001, Test
     g_permissionGranted = MOCK_PERMISSION_DENIED;
     DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
     int32_t hours = 0;
-#ifdef PC_MANAGER
+#ifdef PC_CAPABILITY_ENABLE
     EXPECT_EQ(provider.GetDiskPowerOnHours("/sys/block/nvme0n1", hours), E_PERMISSION_DENIED);
 #else
-    EXPECT_EQ(provider.GetDiskPowerOnHours("/sys/block/nvme0n1", hours), E_NOT_SUPPORT);
+    EXPECT_EQ(provider.GetDiskPowerOnHours("/sys/block/nvme0n1", hours), E_DEVICENOTSUPPORT);
 #endif
     g_permissionGranted = MOCK_PERMISSION_GRANTED;
     GTEST_LOG_(INFO) << "GetDiskPowerOnHours_PermissionDenied_001 End";
@@ -4701,7 +4701,7 @@ HWTEST_F(DiskManagerProviderTest, GetDiskPowerOnHours_PermissionDenied_001, Test
 
 /**
  * @tc.name: GetDiskPowerOnHours_NotSupport_001
- * @tc.desc: GetDiskPowerOnHours returns E_NOT_SUPPORT on non-PC.
+ * @tc.desc: GetDiskPowerOnHours returns E_DEVICENOTSUPPORT on non-PC.
  * @tc.type: FUNC
  * @tc.require: NA
  */
@@ -4711,15 +4711,15 @@ HWTEST_F(DiskManagerProviderTest, GetDiskPowerOnHours_NotSupport_001, TestSize.L
     DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
     int32_t hours = 0;
     auto ret = provider.GetDiskPowerOnHours("/sys/block/nvme0n1", hours);
-#ifdef PC_MANAGER
+#ifdef PC_CAPABILITY_ENABLE
     EXPECT_NE(ret, E_NOT_SUPPORT);
 #else
-    EXPECT_EQ(ret, E_NOT_SUPPORT);
+    EXPECT_EQ(ret, E_DEVICENOTSUPPORT);
 #endif
     GTEST_LOG_(INFO) << "GetDiskPowerOnHours_NotSupport_001 End";
 }
 
-#ifdef PC_MANAGER
+#ifdef PC_CAPABILITY_ENABLE
 /**
  * @tc.name: GetDiskPowerCycleCount_IpcFail_001
  * @tc.desc: GetDiskPowerCycleCount returns E_DISK_PHY_INFO_UNKNOWN when IPC fails.

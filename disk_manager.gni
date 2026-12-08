@@ -16,6 +16,11 @@ declare_args() {
                                  defined(global_parts_info.filemanagement_dfs_service)
   disk_manager_edm_enable = defined(global_parts_info) &&
                                  defined(global_parts_info.customization_enterprise_device_management)
+  if ("${target_platform}" == "pc" || "${target_platform}" == "2in1" || "${target_platform}" == "tablet") {
+    disk_manager_pc_capability_enable = true
+  } else {
+    disk_manager_pc_capability_enable = false
+  }
 }
 
 if ("${target_platform}" == "car") {
@@ -29,3 +34,4 @@ if ("${target_platform}" == "pc" || "${target_platform}" == "2in1" || "${target_
 } else {
   pc_device_enable = false
 }
+

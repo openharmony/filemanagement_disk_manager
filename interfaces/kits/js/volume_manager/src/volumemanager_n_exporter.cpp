@@ -1381,6 +1381,7 @@ napi_value GetExternalVolumeInfos(napi_env env, napi_callback_info info)
 
 // ========== Local disk hardware info API (since 26.1.0) ==========
 
+#ifdef PC_CAPABILITY_ENABLE
 static napi_value BuildLocalDiskJSObject(napi_env env, const LocalDiskInfo &disk)
 {
     NVal obj = NVal::CreateObject(env);
@@ -1412,14 +1413,15 @@ static NVal MakeLocalDiskJsArray(napi_env env, const std::vector<LocalDiskInfo> 
     }
     return {NVal(env, arr)};
 }
+#endif
 
 napi_value GetLocalDiskInfos(napi_env env, napi_callback_info info)
 {
-#ifndef PC_MANAGER
-    LOGI("GetLocalDiskInfos: not supported on non-PC");
+#ifndef PC_CAPABILITY_ENABLE
+    LOGE("GetLocalDiskInfos: not supported on non-PC");
     NError(E_DEVICENOTSUPPORT).ThrowErr(env);
     return nullptr;
-#endif
+#else
     if (!VerifyCallerPermission(PERMISSION_GET_STORAGE_VOLUME_INFO)) {
         NError(E_PERMISSION).ThrowErr(env);
         return nullptr;
@@ -1445,15 +1447,16 @@ napi_value GetLocalDiskInfos(napi_env env, napi_callback_info info)
     };
     NVal thisVar(env, funcArg.GetThisVar());
     return NAsyncWorkPromise(env, thisVar).Schedule("GetLocalDiskInfos", cbExec, cbComplete).val_;
+#endif
 }
 
 napi_value GetDiskPowerCycleCount(napi_env env, napi_callback_info info)
 {
-#ifndef PC_MANAGER
-    LOGI("GetDiskPowerCycleCount: not supported on non-PC");
+#ifndef PC_CAPABILITY_ENABLE
+    LOGE("GetDiskPowerCycleCount: not supported on non-PC");
     NError(E_DEVICENOTSUPPORT).ThrowErr(env);
     return nullptr;
-#endif
+#else
     if (!VerifyCallerPermission(PERMISSION_ENTERPRISE_MANAGE_DISK)) {
         NError(E_PERMISSION).ThrowErr(env);
         return nullptr;
@@ -1487,15 +1490,16 @@ napi_value GetDiskPowerCycleCount(napi_env env, napi_callback_info info)
     };
     NVal thisVar(env, funcArg.GetThisVar());
     return NAsyncWorkPromise(env, thisVar).Schedule("GetDiskPowerCycleCount", cbExec, cbComplete).val_;
+#endif
 }
 
 napi_value GetDiskPowerOnHours(napi_env env, napi_callback_info info)
 {
-#ifndef PC_MANAGER
-    LOGI("GetDiskPowerOnHours: not supported on non-PC");
+#ifndef PC_CAPABILITY_ENABLE
+    LOGE("GetDiskPowerOnHours: not supported on non-PC");
     NError(E_DEVICENOTSUPPORT).ThrowErr(env);
     return nullptr;
-#endif
+#else
     if (!VerifyCallerPermission(PERMISSION_ENTERPRISE_MANAGE_DISK)) {
         NError(E_PERMISSION).ThrowErr(env);
         return nullptr;
@@ -1529,6 +1533,7 @@ napi_value GetDiskPowerOnHours(napi_env env, napi_callback_info info)
     };
     NVal thisVar(env, funcArg.GetThisVar());
     return NAsyncWorkPromise(env, thisVar).Schedule("GetDiskPowerOnHours", cbExec, cbComplete).val_;
+#endif
 }
 
 // ========== 模块初始化 ==========

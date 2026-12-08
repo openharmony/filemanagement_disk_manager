@@ -606,12 +606,12 @@ taihe::array<ohos::file::volumeManager::ExternalVolumeInfo> GetExternalVolumeInf
 
 taihe::array<ohos::file::volumeManager::LocalDiskInfo> GetLocalDiskInfosSync()
 {
-#ifndef PC_MANAGER
-    LOGI("GetLocalDiskInfosSync: not supported on non-PC");
+#ifndef PC_CAPABILITY_ENABLE
+    LOGE("GetLocalDiskInfosSync: not supported on non-PC");
     OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_DEVICENOTSUPPORT);
     return taihe::array<ohos::file::volumeManager::LocalDiskInfo>::make(
         0, ohos::file::volumeManager::LocalDiskInfo{});
-#endif
+#else
     if (!OHOS::DiskManager::VerifyCallerPermission(
         OHOS::DiskManager::PERMISSION_GET_STORAGE_VOLUME_INFO)) {
         OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_PERMISSION);
@@ -638,15 +638,16 @@ taihe::array<ohos::file::volumeManager::LocalDiskInfo> GetLocalDiskInfosSync()
     }
     return taihe::array<ohos::file::volumeManager::LocalDiskInfo>(
         taihe::copy_data_t{}, taiheDisks.data(), taiheDisks.size());
+#endif
 }
 
 int32_t GetDiskPowerCycleCountSync(taihe::string_view sysPath)
 {
-#ifndef PC_MANAGER
-    LOGI("GetDiskPowerCycleCountSync: not supported on non-PC");
+#ifndef PC_CAPABILITY_ENABLE
+    LOGE("GetDiskPowerCycleCountSync: not supported on non-PC");
     OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_DEVICENOTSUPPORT);
     return 0;
-#endif
+#else
     if (!OHOS::DiskManager::VerifyCallerPermission(
         OHOS::DiskManager::PERMISSION_ENTERPRISE_MANAGE_DISK)) {
         OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_PERMISSION);
@@ -660,15 +661,16 @@ int32_t GetDiskPowerCycleCountSync(taihe::string_view sysPath)
         return 0;
     }
     return count;
+#endif
 }
 
 int32_t GetDiskPowerOnHoursSync(taihe::string_view sysPath)
 {
-#ifndef PC_MANAGER
-    LOGI("GetDiskPowerOnHoursSync: not supported on non-PC");
+#ifndef PC_CAPABILITY_ENABLE
+    LOGE("GetDiskPowerOnHoursSync: not supported on non-PC");
     OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_DEVICENOTSUPPORT);
     return 0;
-#endif
+#else
     if (!OHOS::DiskManager::VerifyCallerPermission(
         OHOS::DiskManager::PERMISSION_ENTERPRISE_MANAGE_DISK)) {
         OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_PERMISSION);
@@ -682,6 +684,7 @@ int32_t GetDiskPowerOnHoursSync(taihe::string_view sysPath)
         return 0;
     }
     return hours;
+#endif
 }
 
 } // namespace ANI::VolumeManager
