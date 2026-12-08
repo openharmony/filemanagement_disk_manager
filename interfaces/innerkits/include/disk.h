@@ -104,7 +104,7 @@ private:
     CdromState cdromState_ {CdromState::NO_DISC};
     bool isUsbBus_ {false};                        // 进程内：是否USB总线（RefreshClassificationFromSysfs 判定），不进Parcel
 
-    // 进程内扩展（CommonEvent），不导出 JS
+    // 进程内扩展（CommonEvent），不导出 JS；其中 vendor_ 随 Parcel 传输（尾部追加，兼容旧版本对端）
     std::string sysPath_;    // /dev/block/{diskId}
     std::string devName_;
     std::string vendor_;
@@ -115,6 +115,12 @@ private:
     int32_t busnum_ {0};
     int32_t devAddress_ {0};
 };
+
+/**
+ * 将 manfid 原始值（sysfs 0x%06x 格式，如 "0x000003"）转换为厂商名：
+ * 命中映射返回厂商名，未收录（含空串与 "Unknown" 哨兵）返回 "Unknown"。
+ */
+std::string ResolveMmcVendorName(const std::string &rawManfid);
 } // namespace DiskManager
 } // namespace OHOS
 

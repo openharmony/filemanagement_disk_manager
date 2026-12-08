@@ -48,7 +48,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <fstream>
+#include <limits>
 #include <mutex>
 #include <regex>
 #include <set>
@@ -106,11 +108,21 @@ constexpr int32_t RD_ENABLE_LENGTH = 255;
 const int32_t MTP_DEVICE_NAME_LEN = 512;
 constexpr uint64_t HMFS_FLAG = 0x8000;
 constexpr uint32_t BASE_DECIMAL = 10;
-constexpr int64_t VFAT_TYPECODE_MIN_SIZE = 16 * 1024 * 1024;
-constexpr int64_t EXFAT_TYPECODE_MIN_SIZE = 32 * 1024 * 1024;
-constexpr int64_t NTFS_TYPECODE_MIN_SIZE = 4 * 1024 * 1024;
-constexpr int64_t EXT4_TYPECODE_MIN_SIZE = 16 * 1024 * 1024;
-constexpr int64_t F2FS_TYPECODE_MIN_SIZE = 16 * 1024 * 1024;
+
+// 扇区数与扇区大小安全上界：sectorCount × sectorSize 不超出 int64（无运行时除法）
+constexpr int64_t MAX_SECTOR_SIZE = 64 * 1024;
+constexpr int64_t MAX_SECTOR_COUNT = std::numeric_limits<int64_t>::max() / (64 * 1024);
+
+// typeCode -> 分区最小容量（字节）：低于最小容量的建分区参数直接拒绝
+const std::map<std::string, int64_t> typeCodeMinIntervalMap = {
+    {"vfat", 16 * 1024 * 1024},
+    {"exfat", 32 * 1024 * 1024},
+    {"ntfs", 4 * 1024 * 1024},
+    {"ext4", 16 * 1024 * 1024},
+    {"f2fs", 16 * 1024 * 1024},
+    {"hmfs", 16 * 1024 * 1024},
+};
+
 constexpr int32_t WAIT_UEVENT_TIMEOUT = 1 * 60 * 1000;
 constexpr size_t VOLUME_DESCRIPTION_MAX_LEN = 512;
 constexpr const char *PERSIST_FILEMANAGEMENT_USB_READONLY = "persist.filemanagement.usb.readonly";
@@ -873,6 +885,7 @@ int32_t DiskManager::Mount(const std::string &volumeId, const MountParam &mountP
     }
 
     VolumeExternal volExternal;
+    int32_t stateBeforeMount = VolumeState::UNMOUNTED;
     {
         std::unique_lock<std::shared_mutex> volWriteLock(volumeMapMutex_);
         const auto it = volumeMap_.find(volumeId);
@@ -889,6 +902,7 @@ int32_t DiskManager::Mount(const std::string &volumeId, const MountParam &mountP
             return dfx.Finish(E_VOL_MOUNT_ERR);
         }
         volExternal = it->second;
+        stateBeforeMount = volExternal.GetState();
     }
     std::string devPath = CheckVolId(volumeId);
 #ifdef EDM_ADAPTER_ENABLE
@@ -915,6 +929,11 @@ int32_t DiskManager::Mount(const std::string &volumeId, const MountParam &mountP
             it->second.GetState() != VolumeState::DAMAGED) {
             LOGE("Mount: volumeId=%{public}s state changed during mount", volumeId.c_str());
             return dfx.Finish(E_VOL_MOUNT_ERR);
+        }
+        // Mount failure rolls back to the state before mount; REPAIR_FINISH_FAIL keeps its own semantics
+        if (mountErr != DiskManagerErrNo::E_OK && volExternal.GetState() == VolumeState::UNMOUNTED) {
+            LOGI("Mount: roll back to state before mount, volumeId=%{public}s", volumeId.c_str());
+            volExternal.SetState(stateBeforeMount);
         }
         it->second = volExternal;
     }
@@ -2300,12 +2319,23 @@ void DiskManager::SetPartitions(std::vector<std::string> &content, PartitionTabl
     if (partitionIndex < 0 || partitionIndex >= count) {
         return;
     }
+    // sectorSize 整表共用：文本解析保证非零，超上界则整表不可信
+    const int64_t sectorSize = tableInfo.GetSectorSize();
+    if (sectorSize > MAX_SECTOR_SIZE) {
+        LOGE("sector size abnormal, sectorSize=%{public}lld", static_cast<long long>(sectorSize));
+        return;
+    }
     std::vector<PartitionInfo> partitions;
     for (int32_t i = partitionIndex; i < count; i++) {
         std::string buf = content[i];
         PartitionInfo info;
         if (ParsePartitionInfo(buf, info)) {
-            int64_t sizeBytes = (info.GetEndSector() - info.GetStartSector() + 1) * tableInfo.GetSectorSize();
+            const int64_t sectorCount = info.GetEndSector() - info.GetStartSector() + 1;
+            if (sectorCount <= 0 || sectorCount > MAX_SECTOR_COUNT) {
+                LOGE("partition sector count abnormal, partitionNum=%{public}d", info.GetPartitionNum());
+                continue;
+            }
+            int64_t sizeBytes = sectorCount * sectorSize;
             info.SetSizeBytes(sizeBytes);
             info.SetFsType(GetFsTypeByDiskIdAndPartNum(tableInfo.GetDiskId(), info.GetPartitionNum()));
             partitions.push_back(info);
@@ -2568,40 +2598,35 @@ bool DiskManager::IsDiskNotReady(const std::string &diskId)
 
 bool DiskManager::IsParamsValid(const PartitionParams &params, const PartitionTableInfo &info)
 {
+    const int64_t sectorSize = info.GetSectorSize();
+    if (sectorSize <= 0 || sectorSize > MAX_SECTOR_SIZE || info.GetAlignSector() <= 0) {
+        LOGE("invalid sector size or align sector");
+        return false;
+    }
     int64_t startSector = params.GetStartSector();
+    int64_t endSector = params.GetEndSector();
+    if (startSector < 0 || endSector < startSector || endSector >= MAX_SECTOR_COUNT) {
+        LOGE("sector params invalid, start=%{public}lld, end=%{public}lld",
+             static_cast<long long>(startSector), static_cast<long long>(endSector));
+        return false;
+    }
     if (startSector > info.GetLastUsableSector() || startSector < info.GetAlignSector()) {
         LOGE("start sector out range");
         return false;
     }
-    if (((startSector * info.GetSectorSize()) % info.GetAlignSector()) != 0) {
+    if (((startSector * sectorSize) % info.GetAlignSector()) != 0) {
         LOGE("start sector not align");
         return false;
     }
-    int64_t endSector = params.GetEndSector();
     if (endSector > info.GetLastUsableSector() || endSector < info.GetAlignSector()) {
         LOGE("end sector out range");
         return false;
     }
+    const int64_t sectorInterval = (endSector - startSector + 1) * sectorSize;
     std::string typeCode = params.GetTypeCode();
-    int64_t sectorInterval = (endSector - startSector + 1) * info.GetSectorSize();
-    if (typeCode == "vfat" && sectorInterval < VFAT_TYPECODE_MIN_SIZE) {
-        LOGE("vfat sector interval invalid");
-        return false;
-    }
-    if (typeCode == "exfat" && sectorInterval < EXFAT_TYPECODE_MIN_SIZE) {
-        LOGE("exfat sector interval invalid");
-        return false;
-    }
-    if (typeCode == "ntfs" && sectorInterval < NTFS_TYPECODE_MIN_SIZE) {
-        LOGE("ntfs sector interval invalid");
-        return false;
-    }
-    if (typeCode == "ext4" && sectorInterval < EXT4_TYPECODE_MIN_SIZE) {
-        LOGE("ext4 sector interval invalid");
-        return false;
-    }
-    if ((typeCode == "f2fs" || typeCode == "hmfs") && sectorInterval < F2FS_TYPECODE_MIN_SIZE) {
-        LOGE("f2fs or hmfs sector interval invalid");
+    const auto minIt = typeCodeMinIntervalMap.find(typeCode);
+    if (minIt != typeCodeMinIntervalMap.end() && sectorInterval < minIt->second) {
+        LOGE("sector interval below typeCode min size, typeCode=%{public}s", typeCode.c_str());
         return false;
     }
     return true;

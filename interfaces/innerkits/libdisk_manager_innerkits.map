@@ -61,6 +61,9 @@
       *OHOS::DiskManager::Disk::*;
       *OHOS::DiskManager::Disk;
 
+      # Vendor resolution - MMC manfid to vendor name
+      *OHOS::DiskManager::ResolveMmcVendorName*;
+
       # VolumeCore - public data type (broad wildcard)
       *OHOS::DiskManager::VolumeCore::*;
       *OHOS::DiskManager::VolumeCore;

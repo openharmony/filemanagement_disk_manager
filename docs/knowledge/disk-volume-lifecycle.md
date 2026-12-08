@@ -43,6 +43,8 @@
 
 **diskId 生成**：`DiskIdFrom(maj, min)` → `"disk-{maj}-{min}"`；**volId 生成**：`VolIdFromDev(dev_t)` → `"vol-{maj}-{min}"`；**加密卷 volId**：`"vol-crypt-{loop设备名}"`（BindBlockLoopDev 创建）。
 
+**vendor 呈现**：`BlockInfo.vendor` 保留 daemon 原始值（MMC/SD 设备为 manfid 十六进制原文，sysfs `0x%06x` 格式如 `"0x000003"`；U 盘/SATA 为 SCSI vendor 串），extraInfo JSON 同样保持原始值，**仅写入 `Disk::vendor_` 时转换**——`uevent_bootstrap` 的 `ResolveVendorForDisplay`：MMC 设备经 `disk.cpp` 的 string 映射表（SD 协会 CID MID 原文：0x000003=SanDisk/0x00001b=SamSung/0x000028=Lexar/0x000074=Transcend，**非 USB VID**；转换函数 `ResolveMmcVendorName` 随 innerkits 导出供其它领域复用）查表，未收录（含空串与 "Unknown" 哨兵）统一返回 "Unknown"；非 MMC 设备原样透传。广播（CommonEvent "vendor"）与 GetAllDisks/GetDiskById IPC 均从 `Disk::vendor_` 带出转换值；`Disk::Marshalling` 尾部追加传输，旧版本对端读空串不崩溃。
+
 ## 挂载策略（ComputeVolumeMountPolicy）
 
 `DiskManager::ComputeVolumeMountPolicy(diskId, fsType)` 决定卷挂载方式，策略互斥、优先级如下：
@@ -80,7 +82,7 @@
 - `EvaluateVolumeMetadataAbnormal`/`MountDiscoveredVolume` 仅对外置卷生效（isUserData 直接放行）；`IsAbnormalDetectableFsType` 之外的 fsType 不标记。
 - 自动挂载门禁：`AUTO_MOUNT_EXTERNAL_VOLUMES = true` 且 uuid/fsType 均非空；跳过时上报 `ReportDiscoverAutoMountSkipFault`（AutoMountSkipReason 区分原因）。
 - **DAMAGED 是 UNMOUNTED 的特殊版本**：所有仅针对 UNMOUNTED 的状态限制对 DAMAGED 同等放开——
-  - `Mount` 允许重试挂载（MOUNT_FAILED 型可能恢复成功）；挂载失败沿用既有回退路径置回 UNMOUNTED（保守处理：DAMAGED 卷失败后转为 UNMOUNTED，不标记异常、不重发广播，避免兼容性影响）；成功后并发校验同样豁免 DAMAGED。
+  - `Mount` 允许重试挂载（MOUNT_FAILED 型可能恢复成功）；挂载失败时**保持 DAMAGED**（卷仍不可挂载，语义不降级为 UNMOUNTED；不标记异常、不重发广播——对外公开状态同为 unmounted、失败路径本不发广播，无兼容性影响；避免重新发现时 `MarkVolumeAbnormal` 破坏幂等导致重复广播）；成功后并发校验同样豁免 DAMAGED。
   - `SetVolumeDescription` 允许修改卷标（label 工具直写元数据区，不依赖挂载）；`LABEL_SUPPORTED_FS_TYPES`（ntfs/exfat/hmfs/f2fs）白名单仍把关，ext4 无 SetLabel 实现（存量缺口）。
   - `UmountVolumeByPath` 与 UNMOUNTED 同等按"已卸载"拒绝（`E_VOL_STATE`），避免空转 `DoUnmountVolume`。
   - 既有豁免：`Unmount` 幂等返回 E_OK；`Format`/`Partition`/`FormatPartition` 操作白名单已含 DAMAGED。
@@ -138,6 +140,11 @@
 - `Partition` 流程：`AddPartitioningDisk` → `PurgeVolumesForDisk`（按 disk.volumeIds 清理 volumeMap_ 与 voldata 映射）→ daemon `Partition(diskPath, "hmfs")` → `RediscoverDiskVolumes` → `RemovePartitioningDisk`。
 - `partitioningDiskIds_` 标记进行中磁盘；期间该盘 uevent change 被 `HandleDiskChange` 跳过（由 Rediscover 主动处理，防止竞争）。
 - 分区数上限 `PARTITION_COUNT_MAX = 256`；`FormatParams.fsType` 须为合法 FsType。
+- **分区参数溢出防御（CWE-190，防伪造 GPT/畸形 IPC 入参触发 UBSAN mul-overflow 打死 SA）**，三层：
+  - 解析侧钳位：`SetUsableSector` 限 `lastUsableSector ∈ (0, 2^50]`（512PB 上界）；`SetSectorSize` 白名单 {512, 4096}；`SetAlignSector` 限 (0, 1M]；`SetPartitions` 分区行 sectorCount 超出 `INT64_MAX/sectorSize` 跳过该行。
+  - 校验侧预检：`IsParamsValid` 先做负数/乘法上界（`SectorMulLimit`）/`endSector < startSector` 区间检查，再做范围、对齐与 typeCode 最小容量运算。
+  - 入口侧预筛：`PartitionParams::Unmarshalling` 拒绝负数扇区。
+  - `disk_manager_server_test` 已开 `integer_overflow`/`cfi`/`cfi_cross_dso` sanitize（无 sanitize 时溢出回绕会造成用例假绿，对齐 storage_service 仓规范）。
 
 ## disk_config 匹配
 

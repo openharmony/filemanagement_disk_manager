@@ -46,6 +46,8 @@
 
 注：259（VerifyBurnData）在枚举中预留，disk_manager 侧暂无 proxy 方法。
 
+**GetBlockInfoByType 载荷的 vendor 语义**：BlockInfo.vendor 为 daemon `ScanDevice::GetVendor` 的**原始值**——MMC/SD 设备是 manfid 十六进制原文（如 `"0x03"`，非厂商名），其余设备是 SCSI vendor 串。manfid→厂商名的转换在本仓 `uevent_bootstrap::ResolveVendorForDisplay` 完成（单仓转换策略：仅对外呈现时转换，见 `disk-volume-lifecycle.md` vendor 呈现节）。
+
 ## 框架层与工具层的时间边界
 
 disk_manager 自身不含 `main()`、不 fork 工具进程，所有重操作经 `StorageDaemonAdapter` IPC 转发给 storage_daemon 执行内核工具。定位性能耗时时必须区分**框架层开销**与**工具执行耗时**。

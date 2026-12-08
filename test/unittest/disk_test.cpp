@@ -436,6 +436,52 @@ HWTEST_F(DiskTest, Unmarshalling_Success_TestCase_001, TestSize.Level0)
     delete result;
 }
 
+/* vendor_ 随 Parcel 传输：Marshalling 后 Unmarshalling 可还原厂商名 */
+HWTEST_F(DiskTest, Unmarshalling_VendorRoundTrip_TestCase_001, TestSize.Level0)
+{
+    Disk disk("disk-1", 4096, "mmcblk0", SD_FLAG);
+    disk.SetVendor("SanDisk");
+    Parcel parcel;
+    EXPECT_TRUE(disk.Marshalling(parcel));
+    Disk *result = Disk::Unmarshalling(parcel);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->GetVendor(), "SanDisk");
+    delete result;
+}
+
+/* 旧版本 SA 写入的 Parcel（无尾部 vendor 字段）：Unmarshalling 不崩溃，vendor 为空串 */
+HWTEST_F(DiskTest, Unmarshalling_LegacyParcelWithoutVendor_TestCase_001, TestSize.Level0)
+{
+    Parcel parcel;
+    parcel.WriteString("disk-legacy");
+    parcel.WriteInt64(0);
+    parcel.WriteInt32(USB_FLAG);
+    parcel.WriteBool(true);
+    parcel.WriteUint32(0);
+    parcel.WriteString("extra");
+    parcel.WriteInt32(0);
+    parcel.WriteInt32(0);
+    parcel.WriteString("");
+    parcel.WriteInt32(0);
+    parcel.WriteInt32(0);
+    Disk *result = Disk::Unmarshalling(parcel);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->GetDiskId(), "disk-legacy");
+    EXPECT_EQ(result->GetVendor(), "");
+    delete result;
+}
+
+/* vendor_ above PARCEL_STRING_MAX_LEN: Unmarshalling rejects the parcel. */
+HWTEST_F(DiskTest, Unmarshalling_VendorTooLong_TestCase_001, TestSize.Level0)
+{
+    Disk disk("disk-3", 4096, "sda", USB_FLAG);
+    disk.SetVendor(std::string(5000, 'a'));
+    Parcel parcel;
+    EXPECT_TRUE(disk.Marshalling(parcel));
+    Disk *result = Disk::Unmarshalling(parcel);
+    EXPECT_EQ(result, nullptr);
+}
+
 HWTEST_F(DiskTest, Unmarshalling_EmptyVolumeIds_TestCase_001, TestSize.Level0)
 {
     Disk disk("disk-2", 0, "", SD_FLAG);

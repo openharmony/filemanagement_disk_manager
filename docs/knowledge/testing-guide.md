@@ -31,7 +31,7 @@
 
 ### Mock 注入技巧
 
-`disk_manager_server_test` 通过 `defines` 做符号替换注入 mock：
+`disk_manager_server_test` 通过 `defines` 做符号替换注入 mock，并开启 `sanitize = { integer_overflow, cfi, cfi_cross_dso }`（编译了 disk_manager.cpp 的 UT target 必须开 integer_overflow，防溢出用例假绿）：
 
 ```
 defines = [

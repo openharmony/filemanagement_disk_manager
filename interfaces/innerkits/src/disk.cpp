@@ -15,11 +15,21 @@
 
 #include "disk.h"
 
+#include <map>
+
 namespace OHOS {
 namespace DiskManager {
 namespace {
 constexpr uint32_t DISK_VOLUME_IDS_PARCEL_MAX = 256U;
 constexpr size_t PARCEL_STRING_MAX_LEN = 4096;
+// SD 协会 CID Manufacturer ID（manfid，非 USB VID）原文 -> 厂商名，key 与 sysfs 0x%06x 输出一致
+const std::map<std::string, std::string> MMC_VENDOR_MAP = {
+    {"0x000003", "SanDisk"},
+    {"0x00001b", "SamSung"},
+    {"0x000028", "Lexar"},
+    {"0x000074", "Transcend"},
+};
+constexpr const char *VENDOR_UNKNOWN = "Unknown";
 
 bool IsInternalDataDiskType(int32_t diskType)
 {
@@ -336,6 +346,10 @@ bool Disk::Marshalling(Parcel &parcel) const
     if (!parcel.WriteInt32(devAddress_)) {
         return false;
     }
+    // vendor_ 尾部追加：新写旧读安全（旧端不读尾部字段），旧写新读时 ReadString 返回空串
+    if (!parcel.WriteString(vendor_)) {
+        return false;
+    }
     return true;
 }
 
@@ -382,7 +396,19 @@ Disk *Disk::Unmarshalling(Parcel &parcel)
     }
     obj->busnum_ = parcel.ReadInt32();
     obj->devAddress_ = parcel.ReadInt32();
+    // 与 Marshalling 尾部追加对应；旧版本 SA 数据不足时返回空串
+    obj->vendor_ = parcel.ReadString();
+    if (obj->vendor_.size() > PARCEL_STRING_MAX_LEN) {
+        delete obj;
+        return nullptr;
+    }
     return obj;
+}
+
+std::string ResolveMmcVendorName(const std::string &rawManfid)
+{
+    const auto it = MMC_VENDOR_MAP.find(rawManfid);
+    return it != MMC_VENDOR_MAP.end() ? it->second : VENDOR_UNKNOWN;
 }
 } // namespace DiskManager
 } // namespace OHOS

@@ -313,6 +313,8 @@ void CommonEventPublisher::PublishDiskChange(DiskEventKind kind, const Disk &dis
     wantParams.SetParam("sizeBytes", AAFwk::Integer::Box(disk.GetSizeBytes()));
     wantParams.SetParam("sysPath", AAFwk::String::Box(disk.GetSysPath()));
     wantParams.SetParam("flag", AAFwk::Integer::Box(disk.GetDiskType()));
+    // vendor：U 盘为 SCSI vendor 串、SD 卡为 manfid 映射厂商名
+    wantParams.SetParam("vendor", AAFwk::String::Box(disk.GetVendor()));
 
     if (kind == DiskEventKind::MOUNTED) {
         // 与 storage_daemon DiskInfo::DiskState::MOUNTED 一致（枚举首项为 0）
