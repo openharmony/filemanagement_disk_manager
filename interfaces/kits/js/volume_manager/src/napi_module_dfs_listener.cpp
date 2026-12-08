@@ -164,8 +164,13 @@ void NapiFileDfsListener::OnStatus(const std::string &networkId, int32_t status,
     eventInfo.status = status;
     eventInfo.path = path;
     eventInfo.type = type;
+    sptr<NapiFileDfsListener> self(this);
     napi_status ret = napi_send_event(
-        env_, [this, eventInfo]() mutable { HandleStatusEvent(env_, callbackRef_, eventInfo); }, napi_eprio_immediate);
+        env_,
+        [self, eventInfo]() mutable {
+            HandleStatusEvent(self->env_, self->callbackRef_, eventInfo);
+        },
+        napi_eprio_immediate);
     if (ret != napi_ok) {
         LOGE("Failed to send event to JavaScript thread, status: %{public}d", ret);
     }
