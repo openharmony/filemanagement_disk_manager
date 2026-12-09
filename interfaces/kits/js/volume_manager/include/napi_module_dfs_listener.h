@@ -41,7 +41,9 @@ public:
 
     ~NapiFileDfsListener()
     {
-        napi_delete_reference(env_, callbackRef_);
+        if (callbackRef_ != nullptr) {
+            napi_delete_reference(env_, callbackRef_);
+        }
     }
 
     // 禁止拷贝构造和赋值
