@@ -1328,5 +1328,62 @@ HWTEST_F(StorageDaemonAdapterProxyTest, GetBurnFileList_ErrorReturn_001, TestSiz
     EXPECT_NE(adapter.GetBurnFileList("/data/burn", 0, 2000, out, hasMore), E_OK);
     EXPECT_FALSE(hasMore);
 }
+
+// ===== GetDiskPowerCycleCount adapter tests =====
+
+HWTEST_F(StorageDaemonAdapterTest, GetDiskPowerCycleCount_ErrorPath_001, TestSize.Level0)
+{
+    auto &adapter = StorageDaemonAdapter::GetInstance();
+    adapter.ResetSdProxy();
+    uint64_t count = 0;
+    EXPECT_NE(adapter.GetDiskPowerCycleCount("nvme0n1", count), E_OK);
+}
+
+HWTEST_F(StorageDaemonAdapterProxyTest, GetDiskPowerCycleCount_Success_001, TestSize.Level0)
+{
+    uint64_t count = 0;
+    EXPECT_CALL(*mockRemote_, GetDiskPowerCycleCount(_, _))
+        .WillOnce(DoAll(SetArgReferee<1>(123ULL), Return(E_OK)));
+    auto &adapter = StorageDaemonAdapter::GetInstance();
+    EXPECT_EQ(adapter.GetDiskPowerCycleCount("nvme0n1", count), E_OK);
+    EXPECT_EQ(count, 123ULL);
+}
+
+HWTEST_F(StorageDaemonAdapterProxyTest, GetDiskPowerCycleCount_ErrorReturn_001, TestSize.Level0)
+{
+    uint64_t count = 0;
+    EXPECT_CALL(*mockRemote_, GetDiskPowerCycleCount(_, _)).WillOnce(Return(E_DAEMON_IPC_FAILED));
+    auto &adapter = StorageDaemonAdapter::GetInstance();
+    EXPECT_NE(adapter.GetDiskPowerCycleCount("nvme0n1", count), E_OK);
+}
+
+// ===== GetDiskPowerOnHours adapter tests =====
+
+HWTEST_F(StorageDaemonAdapterTest, GetDiskPowerOnHours_ErrorPath_001, TestSize.Level0)
+{
+    auto &adapter = StorageDaemonAdapter::GetInstance();
+    adapter.ResetSdProxy();
+    uint64_t hours = 0;
+    EXPECT_NE(adapter.GetDiskPowerOnHours("nvme0n1", hours), E_OK);
+}
+
+HWTEST_F(StorageDaemonAdapterProxyTest, GetDiskPowerOnHours_Success_001, TestSize.Level0)
+{
+    uint64_t hours = 0;
+    EXPECT_CALL(*mockRemote_, GetDiskPowerOnHours(_, _))
+        .WillOnce(DoAll(SetArgReferee<1>(456ULL), Return(E_OK)));
+    auto &adapter = StorageDaemonAdapter::GetInstance();
+    EXPECT_EQ(adapter.GetDiskPowerOnHours("nvme0n1", hours), E_OK);
+    EXPECT_EQ(hours, 456ULL);
+}
+
+HWTEST_F(StorageDaemonAdapterProxyTest, GetDiskPowerOnHours_ErrorReturn_001, TestSize.Level0)
+{
+    uint64_t hours = 0;
+    EXPECT_CALL(*mockRemote_, GetDiskPowerOnHours(_, _))
+        .WillOnce(Return(E_DAEMON_IPC_FAILED));
+    auto &adapter = StorageDaemonAdapter::GetInstance();
+    EXPECT_NE(adapter.GetDiskPowerOnHours("nvme0n1", hours), E_OK);
+}
 } // namespace DiskManager
 } // namespace OHOS

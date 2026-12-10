@@ -3160,5 +3160,153 @@ HWTEST_F(StorageDaemonProxyTest, GetBurnFileList_WriteFail_007, TestSize.Level0)
     EXPECT_FALSE(hasMore);
 }
 
+// ===== GetDiskPowerCycleCount proxy tests =====
+
+HWTEST_F(StorageDaemonProxyTest, GetDiskPowerCycleCount_TokenFail_001, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(false));
+    uint64_t count = 99;
+    int32_t ret = proxy_->GetDiskPowerCycleCount("nvme0n1", count);
+    EXPECT_EQ(ret, ERR_TRANSACTION_FAILED);
+    EXPECT_EQ(count, 0ULL);
+}
+
+HWTEST_F(StorageDaemonProxyTest, GetDiskPowerCycleCount_WriteFail_002, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(false));
+    uint64_t count = 99;
+    int32_t ret = proxy_->GetDiskPowerCycleCount("nvme0n1", count);
+    EXPECT_EQ(ret, ERR_INVALID_DATA);
+    EXPECT_EQ(count, 0ULL);
+}
+
+HWTEST_F(StorageDaemonProxyTest, GetDiskPowerCycleCount_SendRequestFail_003, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(true));
+    EXPECT_CALL(*remote_,
+                SendRequest(static_cast<uint32_t>(
+                                StorageDaemon::IStorageDaemonIpcCode::ADDON_GET_DISK_POWER_CYCLE_COUNT),
+                            _, _, _))
+        .WillOnce(Return(IPC_FAILED));
+    uint64_t count = 99;
+    int32_t ret = proxy_->GetDiskPowerCycleCount("nvme0n1", count);
+    EXPECT_EQ(ret, IPC_FAILED);
+    EXPECT_EQ(count, 0ULL);
+}
+
+HWTEST_F(StorageDaemonProxyTest, GetDiskPowerCycleCount_ReplyErr_004, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(true));
+    EXPECT_CALL(*remote_, SendRequest(_, _, _, _)).WillOnce(Return(ERR_OK));
+    EXPECT_CALL(*messageParcelMock_, ReadInt32()).WillOnce(Return(REMOTE_FAILED));
+    uint64_t count = 99;
+    int32_t ret = proxy_->GetDiskPowerCycleCount("nvme0n1", count);
+    EXPECT_EQ(ret, REMOTE_FAILED);
+    EXPECT_EQ(count, 0ULL);
+}
+
+HWTEST_F(StorageDaemonProxyTest, GetDiskPowerCycleCount_ReadUint64Fail_005, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(true));
+    EXPECT_CALL(*remote_, SendRequest(_, _, _, _)).WillOnce(Return(ERR_OK));
+    EXPECT_CALL(*messageParcelMock_, ReadInt32()).WillOnce(Return(ERR_OK));
+    EXPECT_CALL(*messageParcelMock_, ReadUint64(An<uint64_t &>())).WillOnce(Return(false));
+    uint64_t count = 99;
+    int32_t ret = proxy_->GetDiskPowerCycleCount("nvme0n1", count);
+    EXPECT_EQ(ret, ERR_INVALID_DATA);
+}
+
+HWTEST_F(StorageDaemonProxyTest, GetDiskPowerCycleCount_Success_006, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(true));
+    EXPECT_CALL(*remote_, SendRequest(_, _, _, _)).WillOnce(Return(ERR_OK));
+    EXPECT_CALL(*messageParcelMock_, ReadInt32()).WillOnce(Return(ERR_OK));
+    EXPECT_CALL(*messageParcelMock_, ReadUint64(An<uint64_t &>()))
+        .WillOnce(DoAll(SetArgReferee<0>(789ULL), Return(true)));
+    uint64_t count = 0;
+    int32_t ret = proxy_->GetDiskPowerCycleCount("nvme0n1", count);
+    EXPECT_EQ(ret, ERR_OK);
+    EXPECT_EQ(count, 789ULL);
+}
+
+// ===== GetDiskPowerOnHours proxy tests =====
+
+HWTEST_F(StorageDaemonProxyTest, GetDiskPowerOnHours_TokenFail_001, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(false));
+    uint64_t hours = 99;
+    int32_t ret = proxy_->GetDiskPowerOnHours("nvme0n1", hours);
+    EXPECT_EQ(ret, ERR_TRANSACTION_FAILED);
+    EXPECT_EQ(hours, 0ULL);
+}
+
+HWTEST_F(StorageDaemonProxyTest, GetDiskPowerOnHours_WriteFail_002, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(false));
+    uint64_t hours = 99;
+    int32_t ret = proxy_->GetDiskPowerOnHours("nvme0n1", hours);
+    EXPECT_EQ(ret, ERR_INVALID_DATA);
+    EXPECT_EQ(hours, 0ULL);
+}
+
+HWTEST_F(StorageDaemonProxyTest, GetDiskPowerOnHours_SendRequestFail_003, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(true));
+    EXPECT_CALL(*remote_,
+                SendRequest(static_cast<uint32_t>(
+                                StorageDaemon::IStorageDaemonIpcCode::ADDON_GET_DISK_POWER_ON_HOURS),
+                            _, _, _))
+        .WillOnce(Return(IPC_FAILED));
+    uint64_t hours = 99;
+    int32_t ret = proxy_->GetDiskPowerOnHours("nvme0n1", hours);
+    EXPECT_EQ(ret, IPC_FAILED);
+    EXPECT_EQ(hours, 0ULL);
+}
+
+HWTEST_F(StorageDaemonProxyTest, GetDiskPowerOnHours_ReplyErr_004, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(true));
+    EXPECT_CALL(*remote_, SendRequest(_, _, _, _)).WillOnce(Return(ERR_OK));
+    EXPECT_CALL(*messageParcelMock_, ReadInt32()).WillOnce(Return(REMOTE_FAILED));
+    uint64_t hours = 99;
+    int32_t ret = proxy_->GetDiskPowerOnHours("nvme0n1", hours);
+    EXPECT_EQ(ret, REMOTE_FAILED);
+    EXPECT_EQ(hours, 0ULL);
+}
+
+HWTEST_F(StorageDaemonProxyTest, GetDiskPowerOnHours_ReadUint64Fail_005, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(true));
+    EXPECT_CALL(*remote_, SendRequest(_, _, _, _)).WillOnce(Return(ERR_OK));
+    EXPECT_CALL(*messageParcelMock_, ReadInt32()).WillOnce(Return(ERR_OK));
+    EXPECT_CALL(*messageParcelMock_, ReadUint64(An<uint64_t &>())).WillOnce(Return(false));
+    uint64_t hours = 99;
+    int32_t ret = proxy_->GetDiskPowerOnHours("nvme0n1", hours);
+    EXPECT_EQ(ret, ERR_INVALID_DATA);
+}
+
+HWTEST_F(StorageDaemonProxyTest, GetDiskPowerOnHours_Success_006, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(true));
+    EXPECT_CALL(*remote_, SendRequest(_, _, _, _)).WillOnce(Return(ERR_OK));
+    EXPECT_CALL(*messageParcelMock_, ReadInt32()).WillOnce(Return(ERR_OK));
+    EXPECT_CALL(*messageParcelMock_, ReadUint64(An<uint64_t &>()))
+        .WillOnce(DoAll(SetArgReferee<0>(999ULL), Return(true)));
+    uint64_t hours = 0;
+    int32_t ret = proxy_->GetDiskPowerOnHours("nvme0n1", hours);
+    EXPECT_EQ(ret, ERR_OK);
+    EXPECT_EQ(hours, 999ULL);
+}
+
 } // namespace DiskManager
 } // namespace OHOS

@@ -102,6 +102,31 @@ std::set<std::string> DiskHardwareReader::BuildWantedDeviceNames()
     return wanted;
 }
 
+LocalDiskInfo DiskHardwareReader::BuildDiskInfoFromEntry(const std::string &devName, bool isNvme)
+{
+    std::string basePath = std::string(SYS_BLOCK_PATH) + "/" + devName;
+    LocalDiskInfo info;
+    info.SetSysPath(basePath);
+    std::string model = ReadSysfsNode(basePath + DEVICE_MODEL_NODE);
+    info.SetModel(model);
+    info.SetDescription(model);
+    info.SetState(ReadSysfsNode(basePath + DEVICE_STATE_NODE));
+    std::string sizeStr = ReadSysfsNode(basePath + SIZE_NODE);
+    if (!sizeStr.empty()) {
+        unsigned long long sectors = 0;
+        std::istringstream iss(sizeStr);
+        iss >> sectors;
+        if (sectors > 0 && sectors <= UINT64_MAX / SECTOR_SIZE) {
+            info.SetSize(static_cast<int64_t>(sectors * SECTOR_SIZE));
+        } else {
+            LOGE("BuildDiskInfoFromEntry: size overflow for %{public}s", devName.c_str());
+            info.SetSize(0);
+        }
+    }
+    info.SetMediaType(isNvme ? MEDIA_TYPE_SSD : MEDIA_TYPE_HDD);
+    return info;
+}
+
 std::vector<LocalDiskInfo> DiskHardwareReader::GetLocalDiskInfos()
 {
     std::vector<LocalDiskInfo> infos;
@@ -126,30 +151,7 @@ std::vector<LocalDiskInfo> DiskHardwareReader::GetLocalDiskInfos()
         if (wanted.find(devName) == wanted.end()) {
             continue;
         }
-        std::string basePath = std::string(SYS_BLOCK_PATH) + "/" + devName;
-        LocalDiskInfo info;
-        info.SetSysPath(basePath);
-        std::string model = ReadSysfsNode(basePath + DEVICE_MODEL_NODE);
-        info.SetModel(model);
-        info.SetDescription(model);
-        info.SetState(ReadSysfsNode(basePath + DEVICE_STATE_NODE));
-        std::string sizeStr = ReadSysfsNode(basePath + SIZE_NODE);
-        if (!sizeStr.empty()) {
-            unsigned long long sectors = 0;
-            std::istringstream iss(sizeStr);
-            iss >> sectors;
-            if (sectors > 0 && sectors <= UINT64_MAX / SECTOR_SIZE) {
-                info.SetSize(static_cast<int64_t>(sectors * SECTOR_SIZE));
-            } else {
-                LOGE("GetLocalDiskInfos: size overflow for %{public}s", devName.c_str());
-                info.SetSize(0);
-            }
-        }
-        if (isNvme) {
-            info.SetMediaType(MEDIA_TYPE_SSD);
-        } else {
-            info.SetMediaType(MEDIA_TYPE_HDD);
-        }
+        LocalDiskInfo info = BuildDiskInfoFromEntry(devName, isNvme);
         infos.push_back(info);
         LOGI("GetLocalDiskInfos: found %{public}s, mediaType=%{public}d", devName.c_str(), info.GetMediaType());
     }
