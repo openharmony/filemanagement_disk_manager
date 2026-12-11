@@ -1017,8 +1017,8 @@ int32_t DiskManagerProvider::GetExternalVolumeInfos(std::vector<ExternalVolumeIn
 
 int32_t DiskManagerProvider::GetLocalDiskInfos(std::vector<LocalDiskInfo> &infos)
 {
+#ifdef PC_CAPABILITY_ENABLE
     LOGI("GetLocalDiskInfos");
-#ifdef PC_MANAGER
     if (!IpcCallerAuth::VerifyCallerPermission(PERMISSION_GET_STORAGE_VOLUME_INFO)) {
         LOGE("GetLocalDiskInfos: permission denied");
         return E_PERMISSION_DENIED;
@@ -1026,16 +1026,16 @@ int32_t DiskManagerProvider::GetLocalDiskInfos(std::vector<LocalDiskInfo> &infos
     infos = DiskHardwareReader::GetLocalDiskInfos();
     LOGI("GetLocalDiskInfos count=%{public}zu", infos.size());
 #else
-    LOGI("GetLocalDiskInfos: not supported on non-PC");
-    return E_NOT_SUPPORT;
+    LOGE("GetLocalDiskInfos: not supported on non-PC");
+    return E_DEVICENOTSUPPORT;
 #endif
     return E_OK;
 }
 
 int32_t DiskManagerProvider::GetDiskPowerCycleCount(const std::string &sysPath, int32_t &powerCycleCount)
 {
+#ifdef PC_CAPABILITY_ENABLE
     LOGI("GetDiskPowerCycleCount sysPath=%{public}s", GetAnonyString(sysPath).c_str());
-#ifdef PC_MANAGER
     if (!IpcCallerAuth::VerifyCallerPermission(PERMISSION_ENTERPRISE_MANAGE_DISK)) {
         LOGE("GetDiskPowerCycleCount: permission denied");
         return E_PERMISSION_DENIED;
@@ -1057,16 +1057,16 @@ int32_t DiskManagerProvider::GetDiskPowerCycleCount(const std::string &sysPath, 
     }
     powerCycleCount = static_cast<int32_t>(count);
 #else
-    LOGI("GetDiskPowerCycleCount: not supported on non-PC");
-    return E_NOT_SUPPORT;
+    LOGE("GetDiskPowerCycleCount: not supported on non-PC");
+    return E_DEVICENOTSUPPORT;
 #endif
     return E_OK;
 }
 
 int32_t DiskManagerProvider::GetDiskPowerOnHours(const std::string &sysPath, int32_t &powerOnHours)
 {
+#ifdef PC_CAPABILITY_ENABLE
     LOGI("GetDiskPowerOnHours sysPath=%{public}s", GetAnonyString(sysPath).c_str());
-#ifdef PC_MANAGER
     if (!IpcCallerAuth::VerifyCallerPermission(PERMISSION_ENTERPRISE_MANAGE_DISK)) {
         LOGE("GetDiskPowerOnHours: permission denied");
         return E_PERMISSION_DENIED;
@@ -1088,8 +1088,8 @@ int32_t DiskManagerProvider::GetDiskPowerOnHours(const std::string &sysPath, int
     }
     powerOnHours = static_cast<int32_t>(hours);
 #else
-    LOGI("GetDiskPowerOnHours: not supported on non-PC");
-    return E_NOT_SUPPORT;
+    LOGE("GetDiskPowerOnHours: not supported on non-PC");
+    return E_DEVICENOTSUPPORT;
 #endif
     return E_OK;
 }

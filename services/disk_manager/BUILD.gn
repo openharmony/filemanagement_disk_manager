@@ -88,6 +88,10 @@ ohos_shared_library("disk_manager_server") {
     defines += [ "PC_MANAGER" ]
   }
 
+  if (disk_manager_pc_capability_enable) {
+    defines += [ "PC_CAPABILITY_ENABLE" ]
+  }
+
   configs = [
     ":disk_manager_config",
     "//foundation/filemanagement/disk_manager/common:disk_manager_common_include",

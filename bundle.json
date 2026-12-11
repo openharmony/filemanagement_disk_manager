@@ -13,7 +13,9 @@
     "name": "disk_manager",
     "subsystem": "filemanagement",
     "syscap": [],
-    "features": [],
+    "features": [
+        "disk_manager_pc_capability_enable"
+    ],
     "adapted_system_type": [
       "standard"
     ],

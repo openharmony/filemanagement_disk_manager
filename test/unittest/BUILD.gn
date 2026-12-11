@@ -848,6 +848,10 @@ ohos_unittest("disk_manager_provider_test") {
     defines += [ "PC_MANAGER" ]
   }
 
+  if (disk_manager_pc_capability_enable) {
+    defines += [ "PC_CAPABILITY_ENABLE" ]
+  }
+
   if (car_device_enable) {
     defines += [ "CDC_STORAGE" ]
   }
