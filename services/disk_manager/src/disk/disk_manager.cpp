@@ -3401,6 +3401,7 @@ int32_t DiskManager::MountDmDevice(const std::string &diskId, const std::string 
     }
     uint64_t mountFlag = 0;
     if (mountParam.GetReadOnly()) {
+        LOGW("MountDmDevice: mountParam is readonly");
         mountFlag |= static_cast<uint64_t>(MS_RDONLY);
     }
     err = StorageDaemonAdapter::GetInstance().Mount(dmPath, dstPath, fsType, mountFlag,
