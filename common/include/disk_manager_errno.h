@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -81,6 +81,7 @@ enum DiskManagerErrNo : int32_t {
     E_EJECT_FAILED = 13600000 + 1804,
     E_BURN_FAILED = 13600000 + 1805,
     E_BURN_NOSPC = 13600000 + 1806,
+    E_FILE_TOO_LARGE = 13600000 + 1807,
 
     // crypto device errno
     E_BIND_LOOP_DEV_FAILED = 13600000 + 1901,

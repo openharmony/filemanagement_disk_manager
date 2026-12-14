@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -75,6 +75,7 @@ enum class DiskManagerNativeErr : int32_t {
     E_EJECT_FAILED = STORAGE_SERVICE_SYS_CAP_TAG + 1804,
     E_BURN_FAILED = STORAGE_SERVICE_SYS_CAP_TAG + 1805,
     E_BURN_NOSPC = STORAGE_SERVICE_SYS_CAP_TAG + 1806,
+    E_FILE_TOO_LARGE = STORAGE_SERVICE_SYS_CAP_TAG + 1807,
 
     // data disk format reentrancy errno
     E_BUSY = STORAGE_SERVICE_SYS_CAP_TAG + 1907,
@@ -113,6 +114,7 @@ enum class DiskManagerJsErr : int32_t {
     E_JS_EJECT_FAILED = STORAGE_SERVICE_SYS_CAP_TAG + 27,
     E_JS_BURN_FAILED = STORAGE_SERVICE_SYS_CAP_TAG + 28,
     E_JS_BURN_NOSPC = 13900025,  // FILEIO_SYS_CAP_TAG + E_NOSPC, aligned with n_error.h ENOSPC
+    E_JS_FILE_TOO_LARGE = STORAGE_SERVICE_SYS_CAP_TAG + 35,
     E_JS_FORMAT_PARTITION_ERROR = STORAGE_SERVICE_SYS_CAP_TAG + 32,
     E_JS_QUERY_VOLUME_IN_USE_ERROR = STORAGE_SERVICE_SYS_CAP_TAG + 33,
     E_JS_BUSY = STORAGE_SERVICE_SYS_CAP_TAG + 34,
@@ -174,6 +176,7 @@ constexpr int32_t E_ERASE_FAILED = static_cast<int32_t>(DiskManagerNativeErr::E_
 constexpr int32_t E_EJECT_FAILED = static_cast<int32_t>(DiskManagerNativeErr::E_EJECT_FAILED);
 constexpr int32_t E_BURN_FAILED = static_cast<int32_t>(DiskManagerNativeErr::E_BURN_FAILED);
 constexpr int32_t E_BURN_NOSPC = static_cast<int32_t>(DiskManagerNativeErr::E_BURN_NOSPC);
+constexpr int32_t E_FILE_TOO_LARGE = static_cast<int32_t>(DiskManagerNativeErr::E_FILE_TOO_LARGE);
 
 constexpr int32_t E_PERMISSION = static_cast<int32_t>(DiskManagerJsErr::E_PERMISSION);
 constexpr int32_t E_PERMISSION_SYS = static_cast<int32_t>(DiskManagerJsErr::E_PERMISSION_SYS);
@@ -216,6 +219,7 @@ constexpr int32_t E_JS_ERASE_FAILED = static_cast<int32_t>(DiskManagerJsErr::E_J
 constexpr int32_t E_JS_EJECT_FAILED = static_cast<int32_t>(DiskManagerJsErr::E_JS_EJECT_FAILED);
 constexpr int32_t E_JS_BURN_FAILED = static_cast<int32_t>(DiskManagerJsErr::E_JS_BURN_FAILED);
 constexpr int32_t E_JS_BURN_NOSPC = static_cast<int32_t>(DiskManagerJsErr::E_JS_BURN_NOSPC);
+constexpr int32_t E_JS_FILE_TOO_LARGE = static_cast<int32_t>(DiskManagerJsErr::E_JS_FILE_TOO_LARGE);
 } // namespace OHOS
 
 #endif // DISK_MANAGER_NAPI_ERRNO_H

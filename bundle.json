@@ -61,7 +61,8 @@
           "//foundation/filemanagement/disk_manager/sa_profile:disk_manager_sa_profile",
           "//foundation/filemanagement/disk_manager/services/disk_manager:disk_manager_server",
           "//foundation/filemanagement/disk_manager/interfaces/kits/js:disk_manager_js",
-          "//foundation/filemanagement/disk_manager/interfaces/kits/taihe:disk_manager_volume_manager_taihe"
+          "//foundation/filemanagement/disk_manager/interfaces/kits/taihe:disk_manager_volume_manager_taihe",
+          "//foundation/filemanagement/disk_manager/interfaces/kits/ndk:ohvolumemanager"
         ]
       },
       "inner_kits": [
