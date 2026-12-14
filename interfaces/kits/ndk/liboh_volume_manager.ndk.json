@@ -1,0 +1,26 @@
+[
+    {
+        "first_introduced": "26",
+        "name": "OH_VolumeManager_GetAllDisks"
+    },
+    {
+        "first_introduced": "26",
+        "name": "OH_VolumeManager_GetAllVolumes"
+    },
+    {
+        "first_introduced": "26",
+        "name": "OH_VolumeManager_Burn"
+    },
+    {
+        "first_introduced": "26",
+        "name": "OH_VolumeManager_Erase"
+    },
+    {
+        "first_introduced": "26",
+        "name": "OH_VolumeManager_FreeDisks"
+    },
+    {
+        "first_introduced": "26",
+        "name": "OH_VolumeManager_FreeVolumes"
+    }
+]
