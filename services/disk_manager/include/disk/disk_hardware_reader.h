@@ -55,6 +55,15 @@ public:
      */
     static std::set<std::string> BuildWantedDeviceNames();
 
+    /**
+     * 由 /sys/block 下单个条目构建本地磁盘硬件信息：model/state/size 直读 sysfs，
+     * mediaType 由调用方按设备名前缀判定后传入（isNvme 为 true → SSD，否则 HDD）。
+     * @param devName 设备名，如 nvme0n1、sda
+     * @param isNvme 是否 nvme 前缀设备（true → SSD，false → HDD）
+     * @return 该设备的硬件信息
+     */
+    static LocalDiskInfo BuildDiskInfoFromEntry(const std::string &devName, bool isNvme);
+
 private:
     DiskHardwareReader() = delete;
     ~DiskHardwareReader() = delete;

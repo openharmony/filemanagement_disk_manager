@@ -1599,6 +1599,67 @@ HWTEST_F(DiskManagerClientTest, GetDiskPowerOnHoursTest002, TestSize.Level1)
 }
 
 /**
+ * @tc.name: GetLocalDiskInfosTest003
+ * @tc.desc: 测试 GetLocalDiskInfos 在 samgr不可用时返回 OHOS::E_SA_IS_NULLPTR。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerClientTest, GetLocalDiskInfosTest003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "GetLocalDiskInfosTest003 Start";
+
+    EXPECT_CALL(*saMock_, GetSystemAbilityManager()).WillOnce(Return(nullptr));
+    DiskManagerClient &client = DiskManagerClient::GetInstance();
+    client.ResetProxy();
+    std::vector<LocalDiskInfo> infos;
+    int32_t ret = client.GetLocalDiskInfos(infos);
+    // samgr 不可用时 ConnectIfPresent 返回 E_SA_IS_NULLPTR，GetLocalDiskInfos 直接透传该错误码
+    EXPECT_EQ(ret, OHOS::E_SA_IS_NULLPTR);
+
+    GTEST_LOG_(INFO) << "GetLocalDiskInfosTest003 End";
+}
+
+/**
+ * @tc.name: GetDiskPowerCycleCountTest003
+ * @tc.desc: 测试 GetDiskPowerCycleCount 在 samgr不可用时返回 OHOS::E_SA_IS_NULLPTR。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerClientTest, GetDiskPowerCycleCountTest003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "GetDiskPowerCycleCountTest003 Start";
+
+    EXPECT_CALL(*saMock_, GetSystemAbilityManager()).WillOnce(Return(nullptr));
+    DiskManagerClient &client = DiskManagerClient::GetInstance();
+    client.ResetProxy();
+    int32_t count = 0;
+    int32_t ret = client.GetDiskPowerCycleCount("/sys/block/nvme0n1", count);
+    EXPECT_EQ(ret, OHOS::E_SA_IS_NULLPTR);
+
+    GTEST_LOG_(INFO) << "GetDiskPowerCycleCountTest003 End";
+}
+
+/**
+ * @tc.name: GetDiskPowerOnHoursTest003
+ * @tc.desc: 测试 GetDiskPowerOnHours 在 samgr不可用时返回 OHOS::E_SA_IS_NULLPTR。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerClientTest, GetDiskPowerOnHoursTest003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "GetDiskPowerOnHoursTest003 Start";
+
+    EXPECT_CALL(*saMock_, GetSystemAbilityManager()).WillOnce(Return(nullptr));
+    DiskManagerClient &client = DiskManagerClient::GetInstance();
+    client.ResetProxy();
+    int32_t hours = 0;
+    int32_t ret = client.GetDiskPowerOnHours("/sys/block/nvme0n1", hours);
+    EXPECT_EQ(ret, OHOS::E_SA_IS_NULLPTR);
+
+    GTEST_LOG_(INFO) << "GetDiskPowerOnHoursTest003 End";
+}
+
+/**
  * @tc.name: MountDmDeviceTest001
  * @tc.desc: 测试 MountDmDevice 在 SA 不可用时返回非 E_OK。
  * @tc.type: FUNC

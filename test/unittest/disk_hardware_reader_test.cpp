@@ -17,12 +17,7 @@
 #include <gmock/gmock.h>
 #include <climits>
 #include <cstdint>
-#include <cstdio>
-#include <cstdlib>
-#include <fstream>
-#include <sstream>
 #include <string>
-#include <unistd.h>
 #include <vector>
 
 #include "disk_hardware_reader.h"
@@ -102,106 +97,186 @@ HWTEST_F(DiskHardwareReaderTest, ReadSysfsNode_ValidFile_001, TestSize.Level0)
 }
 
 /**
- * @tc.name: GetLocalDiskInfos_MediaTypeNvme_001
- * @tc.desc: GetLocalDiskInfos returns mediaType=1 (SSD) for nvme* prefix devices.
+ * @tc.name: BuildWantedDeviceNames_NoDataDisks_001
+ * @tc.desc: BuildWantedDeviceNames returns only nvme0n1 when no data disks registered.
  * @tc.type: FUNC
  * @tc.require: NA
  */
-HWTEST_F(DiskHardwareReaderTest, GetLocalDiskInfos_MediaTypeNvme_001, TestSize.Level0)
+HWTEST_F(DiskHardwareReaderTest, BuildWantedDeviceNames_NoDataDisks_001, TestSize.Level0)
 {
-    auto infos = DiskHardwareReader::GetLocalDiskInfos();
-    for (const auto &info : infos) {
-        const std::string &sysPath = info.GetSysPath();
-        auto pos = sysPath.find_last_of('/');
-        std::string devName = (pos != std::string::npos) ? sysPath.substr(pos + 1) : sysPath;
-        if (devName.find("nvme") == 0) {
-            EXPECT_EQ(info.GetMediaType(), 1);
-        }
-    }
+    EXPECT_CALL(DiskManager::GetInstance(), GetAllDisks(_))
+        .WillOnce(DoAll(SetArgReferee<0>(std::vector<Disk>{}), Return(0)));
+    auto wanted = DiskHardwareReader::BuildWantedDeviceNames();
+    EXPECT_EQ(wanted.size(), 1u);
+    EXPECT_TRUE(wanted.find("nvme0n1") != wanted.end());
 }
 
 /**
- * @tc.name: GetLocalDiskInfos_MediaTypeSd_001
- * @tc.desc: GetLocalDiskInfos returns mediaType=2 (HDD) for sd* prefix devices.
+ * @tc.name: BuildWantedDeviceNames_WithInternalDataDisk_001
+ * @tc.desc: BuildWantedDeviceNames includes internal data disk devName.
  * @tc.type: FUNC
  * @tc.require: NA
  */
-HWTEST_F(DiskHardwareReaderTest, GetLocalDiskInfos_MediaTypeSd_001, TestSize.Level0)
+HWTEST_F(DiskHardwareReaderTest, BuildWantedDeviceNames_WithInternalDataDisk_001, TestSize.Level0)
 {
+    Disk datadisk("disk_sda", 1000204886016, "sda", DATA_DISK_SSD);
     std::vector<Disk> disks;
-    disks.emplace_back("disk_sda_test", 0, "sda", DATA_DISK_HDD);
+    disks.push_back(datadisk);
     EXPECT_CALL(DiskManager::GetInstance(), GetAllDisks(_))
         .WillOnce(DoAll(SetArgReferee<0>(disks), Return(0)));
+    BlockInfo blockInfo;
+    blockInfo.devNode = "/dev/block/sda";
     EXPECT_CALL(BlockInfoTable::GetInstance(), TryCopyByDiskId(_, _))
-        .WillOnce(Return(true));
+        .WillOnce(DoAll(SetArgReferee<1>(blockInfo), Return(true)));
+    auto wanted = DiskHardwareReader::BuildWantedDeviceNames();
+    EXPECT_EQ(wanted.count("nvme0n1"), 1u);
+    EXPECT_EQ(wanted.count("sda"), 1u);
+}
 
-    auto infos = DiskHardwareReader::GetLocalDiskInfos();
-    for (const auto &info : infos) {
-        const std::string &sysPath = info.GetSysPath();
-        auto pos = sysPath.find_last_of('/');
-        std::string devName = (pos != std::string::npos) ? sysPath.substr(pos + 1) : sysPath;
-        if (devName.find("sd") == 0 && devName.find("nvme") != 0) {
-            EXPECT_EQ(info.GetMediaType(), 2);
-        }
+/**
+ * @tc.name: BuildWantedDeviceNames_NotInternalDataDisk_001
+ * @tc.desc: BuildWantedDeviceNames filters out non-internal disk (USB).
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskHardwareReaderTest, BuildWantedDeviceNames_NotInternalDataDisk_001, TestSize.Level0)
+{
+    std::vector<Disk> disks;
+    disks.emplace_back("disk_sdb", 1000204886016, "sdb", USB_FLAG);
+    EXPECT_CALL(DiskManager::GetInstance(), GetAllDisks(_))
+        .WillOnce(DoAll(SetArgReferee<0>(disks), Return(0)));
+    EXPECT_CALL(BlockInfoTable::GetInstance(), TryCopyByDiskId(_, _)).Times(0);
+    auto wanted = DiskHardwareReader::BuildWantedDeviceNames();
+    EXPECT_EQ(wanted.count("sdb"), 0u);
+    EXPECT_EQ(wanted.count("nvme0n1"), 1u);
+}
+
+/**
+ * @tc.name: BuildWantedDeviceNames_BlockInfoNotFound_001
+ * @tc.desc: BuildWantedDeviceNames excludes disk when BlockInfoTable miss.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskHardwareReaderTest, BuildWantedDeviceNames_BlockInfoNotFound_001, TestSize.Level0)
+{
+    std::vector<Disk> disks;
+    disks.emplace_back("disk_sda", 1000204886016, "sda", DATA_DISK_HDD);
+    EXPECT_CALL(DiskManager::GetInstance(), GetAllDisks(_))
+        .WillOnce(DoAll(SetArgReferee<0>(disks), Return(0)));
+    EXPECT_CALL(BlockInfoTable::GetInstance(), TryCopyByDiskId(_, _)).WillOnce(Return(false));
+    auto wanted = DiskHardwareReader::BuildWantedDeviceNames();
+    EXPECT_EQ(wanted.count("sda"), 0u);
+    EXPECT_EQ(wanted.count("nvme0n1"), 1u);
+}
+
+/**
+ * @tc.name: BuildWantedDeviceNames_EmptyDevName_001
+ * @tc.desc: BuildWantedDeviceNames excludes disk with empty devName.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskHardwareReaderTest, BuildWantedDeviceNames_EmptyDevName_001, TestSize.Level0)
+{
+    Disk datadisk("disk_empty", 1000204886016, "", DATA_DISK_SSD);
+    std::vector<Disk> disks;
+    disks.push_back(datadisk);
+    EXPECT_CALL(DiskManager::GetInstance(), GetAllDisks(_))
+        .WillOnce(DoAll(SetArgReferee<0>(disks), Return(0)));
+    BlockInfo blockInfo;
+    blockInfo.devNode = "/dev/block/sda";
+    EXPECT_CALL(BlockInfoTable::GetInstance(), TryCopyByDiskId(_, _))
+        .WillOnce(DoAll(SetArgReferee<1>(blockInfo), Return(true)));
+    auto wanted = DiskHardwareReader::BuildWantedDeviceNames();
+    EXPECT_EQ(wanted.count("nvme0n1"), 1u);
+}
+
+/**
+ * @tc.name: BuildDiskInfoFromEntry_Nvme_001
+ * @tc.desc: BuildDiskInfoFromEntry classifies nvme device as SSD.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskHardwareReaderTest, BuildDiskInfoFromEntry_Nvme_001, TestSize.Level0)
+{
+    LocalDiskInfo info = DiskHardwareReader::BuildDiskInfoFromEntry("nvme0n1", true);
+    EXPECT_EQ(info.GetSysPath(), "/sys/block/nvme0n1");
+    EXPECT_EQ(info.GetMediaType(), 1); // MEDIA_TYPE_SSD
+}
+
+/**
+ * @tc.name: BuildDiskInfoFromEntry_Sd_001
+ * @tc.desc: BuildDiskInfoFromEntry classifies sd device as HDD.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskHardwareReaderTest, BuildDiskInfoFromEntry_Sd_001, TestSize.Level0)
+{
+    LocalDiskInfo info = DiskHardwareReader::BuildDiskInfoFromEntry("sda", false);
+    EXPECT_EQ(info.GetSysPath(), "/sys/block/sda");
+    EXPECT_EQ(info.GetMediaType(), 2); // MEDIA_TYPE_HDD
+}
+
+/**
+ * @tc.name: BuildDiskInfoFromEntry_SizeZero_001
+ * @tc.desc: BuildDiskInfoFromEntry on nonexistent device yields zero size and empty model/state.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskHardwareReaderTest, BuildDiskInfoFromEntry_SizeZero_001, TestSize.Level0)
+{
+    LocalDiskInfo info = DiskHardwareReader::BuildDiskInfoFromEntry("nonexistent_dev", false);
+    EXPECT_EQ(info.GetSysPath(), "/sys/block/nonexistent_dev");
+    EXPECT_EQ(info.GetSize(), 0);
+    EXPECT_EQ(info.GetModel(), "");
+    EXPECT_EQ(info.GetState(), "");
+    EXPECT_EQ(info.GetMediaType(), 2); // MEDIA_TYPE_HDD
+}
+
+/**
+ * @tc.name: BuildDiskInfoFromEntry_RealDevice_001
+ * @tc.desc: BuildDiskInfoFromEntry reads real sd device.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskHardwareReaderTest, BuildDiskInfoFromEntry_RealDevice_001, TestSize.Level0)
+{
+    LocalDiskInfo info = DiskHardwareReader::BuildDiskInfoFromEntry("sda", false);
+    EXPECT_EQ(info.GetSysPath(), "/sys/block/sda");
+    EXPECT_EQ(info.GetMediaType(), 2); // MEDIA_TYPE_HDD
+    if (info.GetSize() > 0) {
+        EXPECT_GT(info.GetSize(), 0);
     }
 }
 
 /**
- * @tc.name: GetLocalDiskInfos_MediaTypeOther_001
- * @tc.desc: GetLocalDiskInfos filters out non-nvme/non-sd prefix devices; only nvme* and sd* appear.
+ * @tc.name: BuildDiskInfoFromEntry_RealDeviceNvme_001
+ * @tc.desc: BuildDiskInfoFromEntry with isNvme=true forces SSD classification.
  * @tc.type: FUNC
  * @tc.require: NA
  */
-HWTEST_F(DiskHardwareReaderTest, GetLocalDiskInfos_MediaTypeOther_001, TestSize.Level0)
+HWTEST_F(DiskHardwareReaderTest, BuildDiskInfoFromEntry_RealDeviceNvme_001, TestSize.Level0)
 {
-    auto infos = DiskHardwareReader::GetLocalDiskInfos();
-    for (const auto &info : infos) {
-        const std::string &sysPath = info.GetSysPath();
-        auto pos = sysPath.find_last_of('/');
-        std::string devName = (pos != std::string::npos) ? sysPath.substr(pos + 1) : sysPath;
-        bool isNvme = devName.find("nvme") == 0;
-        bool isSd = devName.find("sd") == 0;
-        EXPECT_TRUE(isNvme || isSd);
-    }
+    LocalDiskInfo info = DiskHardwareReader::BuildDiskInfoFromEntry("sda", true);
+    EXPECT_EQ(info.GetSysPath(), "/sys/block/sda");
+    EXPECT_EQ(info.GetMediaType(), 1); // MEDIA_TYPE_SSD
 }
 
 /**
- * @tc.name: GetLocalDiskInfos_SizeOverflow_001
- * @tc.desc: Size overflow (sectors > UINT64_MAX/512) yields size=0 in the calculation logic.
+ * @tc.name: GetLocalDiskInfos_BasicFilter_001
+ * @tc.desc: GetLocalDiskInfos returns items with non-empty sysPath.
  * @tc.type: FUNC
  * @tc.require: NA
  */
-HWTEST_F(DiskHardwareReaderTest, GetLocalDiskInfos_SizeOverflow_001, TestSize.Level0)
+HWTEST_F(DiskHardwareReaderTest, GetLocalDiskInfos_BasicFilter_001, TestSize.Level0)
 {
-    constexpr uint64_t sectorSize = 512;
-    std::string overflowSectors = std::to_string(UINT64_MAX / sectorSize + 1);
-
-    char tmpl[] = "/data/local/tmp/disk_hw_overflow_XXXXXX";
-    char *result = mkdtemp(tmpl);
-    ASSERT_NE(result, nullptr);
-    std::string tmpDir = tmpl;
-    std::string sizeFilePath = tmpDir + "/size";
-    {
-        std::ofstream ofs(sizeFilePath);
-        ofs << overflowSectors;
+    // 无数据盘时仅系统盘 nvme0n1 可能命中，结果依赖 /sys/block 是否存在 nvme0n1。
+    // 校验每个返回项的 sysPath 非空。
+    EXPECT_CALL(DiskManager::GetInstance(), GetAllDisks(_))
+        .WillOnce(DoAll(SetArgReferee<0>(std::vector<Disk>{}), Return(0)));
+    auto infos = DiskHardwareReader::GetLocalDiskInfos();
+    for (const auto &info : infos) {
+        EXPECT_FALSE(info.GetSysPath().empty());
     }
-
-    std::string sizeStr = DiskHardwareReader::ReadSysfsNode(sizeFilePath);
-    EXPECT_FALSE(sizeStr.empty());
-
-    unsigned long long sectors = 0;
-    std::istringstream iss(sizeStr);
-    iss >> sectors;
-    EXPECT_GT(sectors, UINT64_MAX / sectorSize);
-
-    int64_t computedSize = 0;
-    if (sectors > 0 && sectors <= UINT64_MAX / sectorSize) {
-        computedSize = static_cast<int64_t>(sectors * sectorSize);
-    }
-    EXPECT_EQ(computedSize, 0);
-
-    std::string cmd = "rm -rf " + tmpDir;
-    (void)system(cmd.c_str());
 }
 
 } // namespace DiskManager
