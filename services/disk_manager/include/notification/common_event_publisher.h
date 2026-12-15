@@ -51,6 +51,12 @@ public:
     CommonEventPublisher &operator=(const CommonEventPublisher &) = delete;
     CommonEventPublisher(CommonEventPublisher &&) = delete;
     CommonEventPublisher &operator=(CommonEventPublisher &&) = delete;
+
+private:
+    static void PublishOpticalDriveVolumeStateChange(
+        VolumeState notifyCode,
+        const VolumeExternal &volume);
+    static void PublishOpticalDriveDiskStateChange(DiskEventKind kind, const Disk &disk);
 };
 
 } // namespace DiskManager
