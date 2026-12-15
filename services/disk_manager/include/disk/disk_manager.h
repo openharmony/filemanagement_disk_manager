@@ -85,6 +85,10 @@ public:
 
     int32_t GetAllDisks(std::vector<Disk> &out);
     int32_t GetDiskById(const std::string &diskId, Disk &out);
+#ifdef CDC_STORAGE
+    /** 只取磁盘类型（不拷贝 Disk、不附加卷与加密状态），供车机 uevent 发现登记端口归属；不存在返回 E_NON_EXIST。 */
+    int32_t GetDiskTypeById(const std::string &diskId, int32_t &diskType);
+#endif
     int32_t UpdateDisk(const Disk &disk);
     int32_t GetAllVolumes(std::vector<VolumeExternal> &out);
     int32_t GetVolumeById(const std::string &volumeId, VolumeExternal &out);

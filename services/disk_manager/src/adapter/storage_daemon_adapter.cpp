@@ -27,6 +27,12 @@
 
 #include <sys/mount.h>
 #include <sys/sysmacros.h>
+#ifdef CDC_STORAGE
+#include <cstdlib>
+#include <unordered_map>
+#include "cdc/usb_hub_ctl.h"
+#include "disk.h"
+#endif
 
 namespace OHOS {
 namespace DiskManager {
@@ -47,6 +53,108 @@ int32_t FinishMetadataOp(const char *funcName, int32_t ret, VolumeReportInfo inf
     }
     return ret;
 }
+
+#ifdef CDC_STORAGE
+// 与 uevent_bootstrap PartitionDev 一致：同一 major 上分区 minor 落在磁盘 minor 起的 15 个号内。
+constexpr unsigned int kMaxScsiPartitionSpan = 15;
+constexpr int32_t DEC_BASE = 10;
+
+std::mutex g_diskTypeMutex;
+std::unordered_map<std::string, int32_t> g_diskTypeById;
+// 别名只记所属 diskId，类型统一从 g_diskTypeById 取；ForgetDiskType 时随盘一起删，避免设备号复用后命中旧盘类型
+std::unordered_map<std::string, std::string> g_diskIdByDevPath;
+
+std::string IdFromDevPath(const std::string &devPath)
+{
+    constexpr char prefix[] = "/dev/block/";
+    constexpr size_t prefixLen = sizeof(prefix) - 1;
+    if (devPath.compare(0, prefixLen, prefix) == 0) {
+        return devPath.substr(prefixLen);
+    }
+    return devPath;
+}
+
+bool ParsePrefixedMajMin(const std::string &id, const char *prefix, unsigned int &maj, unsigned int &min)
+{
+    if (prefix == nullptr) {
+        return false;
+    }
+    const size_t prefixLen = std::char_traits<char>::length(prefix);
+    if (id.size() <= prefixLen || id.compare(0, prefixLen, prefix) != 0) {
+        return false;
+    }
+    const size_t dash = id.rfind('-');
+    if (dash == std::string::npos || dash <= prefixLen) {
+        return false;
+    }
+    char *end = nullptr;
+    maj = static_cast<unsigned int>(std::strtoul(id.c_str() + prefixLen, &end, DEC_BASE));
+    if (end != id.c_str() + dash) {
+        return false;
+    }
+    min = static_cast<unsigned int>(std::strtoul(id.c_str() + dash + 1, &end, DEC_BASE));
+    return end == id.c_str() + id.size();
+}
+
+int32_t LookupDiskTypeLocked(const std::string &devPath, const std::string &diskId)
+{
+    if (!diskId.empty()) {
+        const auto byId = g_diskTypeById.find(diskId);
+        if (byId != g_diskTypeById.end()) {
+            return byId->second;
+        }
+    }
+    if (devPath.empty()) {
+        return DISK_TYPE_UNKNOWN;
+    }
+    const auto alias = g_diskIdByDevPath.find(devPath);
+    const std::string id = (alias != g_diskIdByDevPath.end()) ? alias->second : IdFromDevPath(devPath);
+    const auto byName = g_diskTypeById.find(id);
+    if (byName != g_diskTypeById.end()) {
+        return byName->second;
+    }
+    unsigned int volMaj = 0;
+    unsigned int volMin = 0;
+    if (!ParsePrefixedMajMin(id, "vol-", volMaj, volMin)) {
+        return DISK_TYPE_UNKNOWN;
+    }
+    int32_t found = DISK_TYPE_UNKNOWN;
+    unsigned int bestMin = 0;
+    bool matched = false;
+    for (const auto &item : g_diskTypeById) {
+        unsigned int diskMaj = 0;
+        unsigned int diskMin = 0;
+        if (!ParsePrefixedMajMin(item.first, "disk-", diskMaj, diskMin)) {
+            continue;
+        }
+        if (diskMaj != volMaj || diskMin > volMin || (volMin - diskMin) > kMaxScsiPartitionSpan) {
+            continue;
+        }
+        if (!matched || diskMin >= bestMin) {
+            matched = true;
+            bestMin = diskMin;
+            found = item.second;
+        }
+    }
+    return found;
+}
+
+void ResetUsbPortIfNeeded(const std::string &devPath, const std::string &diskId, const std::string &caller)
+{
+    int32_t diskType = DISK_TYPE_UNKNOWN;
+    {
+        std::lock_guard<std::mutex> lock(g_diskTypeMutex);
+        diskType = LookupDiskTypeLocked(devPath, diskId);
+    }
+    UsbHubPort port = UsbHubCtl::GetPortByDiskType(diskType);
+    if (port != UsbHubPort::UNKNOWN) {
+        UsbHubCtl::GetInstance().TryResetPort(port, caller);
+    } else {
+        LOGW("ResetUsbPortIfNeeded port unknown, devPath=%{public}s, diskId=%{public}s, caller=%{public}s",
+             devPath.c_str(), diskId.c_str(), caller.c_str());
+    }
+}
+#endif
 } // namespace
 
 StorageDaemonAdapter &StorageDaemonAdapter::GetInstance()
@@ -176,6 +284,12 @@ int32_t StorageDaemonAdapter::CreateBlockDeviceNode(const std::string &devPath,
         return err;
     }
     const int32_t ret = proxy->CreateBlockDeviceNode(devPath, mode, major, minor);
+#ifdef CDC_STORAGE
+    if (ret == E_TIMEOUT_MOUNT) {
+        LOGE("CreateBlockDeviceNode exit timeout, devPath=%{public}s", devPath.c_str());
+        ResetUsbPortIfNeeded(devPath, "", "StorageDaemonAdapter::CreateBlockDeviceNode");
+    }
+#endif
     LOGI("CreateBlockDeviceNode exit ret=%{public}d", ret);
     return ret;
 }
@@ -190,6 +304,11 @@ int32_t StorageDaemonAdapter::DestroyBlockDeviceNode(const std::string &devPath)
         return err;
     }
     const int32_t ret = proxy->DestroyBlockDeviceNode(devPath);
+#ifdef CDC_STORAGE
+    if (ret == E_TIMEOUT_MOUNT) {
+        LOGE("DestroyBlockDeviceNode exit timeout, devPath=%{public}s", devPath.c_str());
+    }
+#endif
     LOGI("DestroyBlockDeviceNode exit ret=%{public}d", ret);
     return ret;
 }
@@ -209,6 +328,14 @@ int32_t StorageDaemonAdapter::ReadPartitionTable(const std::string &devPath, std
     const int32_t ret = proxy->ReadPartitionTable(devPath, output, maxVolume);
     LOGI("ReadPartitionTable exit ret=%{public}d outputLen=%{public}zu maxVolume=%{public}d", ret, output.size(),
          maxVolume);
+#ifdef CDC_STORAGE
+    if (ret == E_TIMEOUT_MOUNT) {
+        LOGE("ReadPartitionTable exit timeout, devPath=%{public}s", devPath.c_str());
+        ResetUsbPortIfNeeded(devPath, "", "StorageDaemonAdapter::ReadPartitionTable sgdisk");
+        return FinishDaemonOp("StorageDaemonAdapter::ReadPartitionTable", DFX_STAGE_GET_PARTITION_TABLE,
+                              VolumeOpType::GET_PARTITION_TABLE, ret, info);
+    }
+#endif
     return ret;
 }
 
@@ -264,6 +391,13 @@ int32_t StorageDaemonAdapter::Unmount(const std::string &mountPath, const std::s
         return FinishDaemonOp("StorageDaemonAdapter::Unmount", DFX_STAGE_UNMOUNT, VolumeOpType::UNMOUNT, err, info);
     }
     const int32_t ret = proxy->Unmount(mountPath, fsType, force);
+#ifdef CDC_STORAGE
+    if (ret == E_TIMEOUT_MOUNT) {
+        LOGE("Unmount exit timeout, mountPath=%{public}s", GetAnonyString(mountPath).c_str());
+        return FinishDaemonOp("StorageDaemonAdapter::Unmount", DFX_STAGE_UNMOUNT, VolumeOpType::UNMOUNT,
+                              ret, info);
+    }
+#endif
     LOGI("Unmount exit ret=%{public}d", ret);
     return ret;
 }
@@ -354,6 +488,13 @@ int32_t StorageDaemonAdapter::ReadMetadata(const std::string &devPath,
     const int32_t ret = proxy->ReadMetadata(devPath, uuid, type, label);
     LOGI("ReadMetadata exit ret=%{public}d uuidLen=%{public}zu type=%{public}s labelLen=%{public}zu", ret, uuid.size(),
          type.c_str(), label.size());
+#ifdef CDC_STORAGE
+    if (ret == E_TIMEOUT_MOUNT) {
+        LOGE("ReadMetadata exit timeout, devPath=%{public}s", devPath.c_str());
+        ResetUsbPortIfNeeded(devPath, "", "StorageDaemonAdapter::ReadMetadata blkid");
+        return FinishMetadataOp("StorageDaemonAdapter::ReadMetadata", ret, info);
+    }
+#endif
     info.WithFsType(type);
     return ret;
 }
@@ -417,6 +558,13 @@ int32_t StorageDaemonAdapter::GetBlockInfoByType(const std::string &type, std::s
         return err;
     }
     const ErrCode ret = proxy->GetBlockInfoByType(type, diskId, blockInfos);
+#ifdef CDC_STORAGE
+    if (ret == E_TIMEOUT_MOUNT) {
+        LOGE("GetBlockInfoByType exit timeout, type=%{public}s, diskId=%{public}s", type.c_str(), diskId.c_str());
+        blockInfos.clear();
+        ResetUsbPortIfNeeded("", diskId, "StorageDaemonAdapter::GetBlockInfoByType");
+    }
+#endif
     LOGI("GetBlockInfoByType exit ret=%{public}d bytes=%{public}zu", static_cast<int32_t>(ret), blockInfos.size());
     return static_cast<int32_t>(ret);
 }
@@ -671,6 +819,36 @@ int32_t StorageDaemonAdapter::GetDiskPowerCycleCount(const std::string &devName,
     LOGI("GetDiskPowerCycleCount exit ret=%{public}d count=%{public}" PRIu64, ret, powerCycleCount);
     return ret;
 }
+
+#ifdef CDC_STORAGE
+void StorageDaemonAdapter::NoteDiskType(const std::string &diskId, int32_t diskType, const std::string &devPath)
+{
+    if (diskId.empty()) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_diskTypeMutex);
+    g_diskTypeById[diskId] = diskType;
+    if (!devPath.empty()) {
+        g_diskIdByDevPath[devPath] = diskId;
+    }
+}
+
+void StorageDaemonAdapter::ForgetDiskType(const std::string &diskId)
+{
+    if (diskId.empty()) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_diskTypeMutex);
+    g_diskTypeById.erase(diskId);
+    for (auto it = g_diskIdByDevPath.begin(); it != g_diskIdByDevPath.end();) {
+        if (it->second == diskId) {
+            it = g_diskIdByDevPath.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+#endif
 
 int32_t StorageDaemonAdapter::GetDiskPowerOnHours(const std::string &devName, uint64_t &powerOnHours)
 {

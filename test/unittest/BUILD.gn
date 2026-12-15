@@ -69,6 +69,10 @@ ohos_unittest("disk_manager_common_event_publisher_test") {
 
   if (car_device_enable) {
     defines += [ "CDC_STORAGE" ]
+    sources += [
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/cdc/usb_hub_ctl.cpp",
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/cdc/usbd_cdc_client.cpp",
+    ]
   }
 
   deps = [
@@ -276,6 +280,10 @@ ohos_unittest("disk_manager_server_test") {
 
   if (car_device_enable) {
     defines += [ "CDC_STORAGE" ]
+    sources += [
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/cdc/usb_hub_ctl.cpp",
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/cdc/usbd_cdc_client.cpp",
+    ]
   }
 
   deps = [
@@ -582,6 +590,15 @@ ohos_unittest("storage_daemon_adapter_test") {
     "private = public",
   ]
 
+  if (car_device_enable) {
+    defines += [ "CDC_STORAGE" ]
+    sources += [
+      "storage_daemon_adapter_cdc_test.cpp",
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/cdc/usb_hub_ctl.cpp",
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/cdc/usbd_cdc_client.cpp",
+    ]
+  }
+
   deps = [
     "//foundation/filemanagement/disk_manager/interfaces/innerkits:disk_manager_innerkits",
   ]
@@ -601,6 +618,51 @@ ohos_unittest("storage_daemon_adapter_test") {
 
   subsystem_name = "filemanagement"
   part_name = "disk_manager"
+}
+
+if (car_device_enable) {
+  ohos_unittest("usb_hub_ctl_test") {
+    module_out_path = "/disk_manager/disk_manager"
+    use_exceptions = true
+
+    sources = [
+      "usb_hub_ctl_test.cpp",
+      "//foundation/filemanagement/disk_manager/test/mock/mock_system_ability_manager.cpp",
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/cdc/usb_hub_ctl.cpp",
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/cdc/usbd_cdc_client.cpp",
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/dfx/disk_manager_dfx_types.cpp",
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/dfx/disk_manager_radar.cpp",
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/dfx/hi_audit.cpp",
+      "//foundation/filemanagement/disk_manager/utils/src/disk_manager_utils.cpp",
+    ]
+
+    configs = [ ":disk_manager_unittest_common" ]
+
+    defines = [
+      "CDC_STORAGE",
+      "private = public",
+    ]
+
+    deps = [
+      "//foundation/filemanagement/disk_manager/interfaces/innerkits:disk_manager_innerkits",
+    ]
+
+    external_deps = [
+      "c_utils:utils",
+      "googletest:gmock_main",
+      "googletest:gtest_main",
+      "hilog:libhilog",
+      "hisysevent:libhisysevent",
+      "init:libbegetutil",
+      "ipc:ipc_single",
+      "json:nlohmann_json_static",
+      "safwk:system_ability_fwk",
+      "samgr:samgr_proxy",
+    ]
+
+    subsystem_name = "filemanagement"
+    part_name = "disk_manager"
+  }
 }
 
 ohos_unittest("usb_fuse_adapter_test") {
@@ -858,6 +920,10 @@ ohos_unittest("disk_manager_provider_test") {
 
   if (car_device_enable) {
     defines += [ "CDC_STORAGE" ]
+    sources += [
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/cdc/usb_hub_ctl.cpp",
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/cdc/usbd_cdc_client.cpp",
+    ]
   }
 
   deps = [
@@ -959,6 +1025,10 @@ ohos_unittest("uevent_bootstrap_test") {
 
   if (car_device_enable) {
     defines += [ "CDC_STORAGE" ]
+    sources += [
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/cdc/usb_hub_ctl.cpp",
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/cdc/usbd_cdc_client.cpp",
+    ]
   }
 
   ldflags = [
@@ -1156,5 +1226,9 @@ group("disk_manager_ut") {
 
   if (disk_manager_edm_enable) {
     deps += [ ":edm_adapter_test" ]
+  }
+
+  if (car_device_enable) {
+    deps += [ ":usb_hub_ctl_test" ]
   }
 }

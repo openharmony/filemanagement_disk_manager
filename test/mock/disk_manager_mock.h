@@ -55,6 +55,9 @@ public:
         (const std::string &diskId, const std::vector<PartitionRecord> &partitions));
     MOCK_METHOD(int32_t, GetAllDisks, (std::vector<Disk> &out));
     MOCK_METHOD(int32_t, GetDiskById, (const std::string &diskId, Disk &out));
+#ifdef CDC_STORAGE
+    MOCK_METHOD(int32_t, GetDiskTypeById, (const std::string &diskId, int32_t &diskType));
+#endif
     MOCK_METHOD(int32_t, UpdateDisk, (const Disk &disk));
     MOCK_METHOD(int32_t, GetAllVolumes, (std::vector<VolumeExternal> &out));
     MOCK_METHOD(int32_t, GetVolumeById, (const std::string &volumeId, VolumeExternal &out));

@@ -15,6 +15,7 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <fstream>
@@ -7434,5 +7435,165 @@ HWTEST_F(DiskManagerTest, Burn_FailureStillReports_001, TestSize.Level0)
                       "test.bundle", 0), E_BURN_FAILED);
 }
 
+#ifdef CDC_STORAGE
+namespace {
+constexpr const char *CDC_EXISTING_PATH = "/data";
+constexpr const char *CDC_MISSING_PATH = "/mnt/data/external/ut-cdc-missing";
+
+VolumeExternal MakeHubVolume(const std::string &volId,
+                             const std::string &diskId,
+                             const std::string &fsUuid,
+                             int32_t flags,
+                             const std::string &path)
+{
+    VolumeExternal vol = MakeUsbVolume(volId, diskId, fsUuid, MOUNTED);
+    vol.SetFlags(flags);
+    vol.SetPath(path);
+    return vol;
+}
+
+bool HasNoteDiskTypeCall(const std::string &diskId, int32_t diskType, const std::string &devPath)
+{
+    const auto &calls = MockStorageDaemonAdapter::noteDiskTypeCalls_;
+    return std::any_of(calls.begin(), calls.end(), [&diskId, diskType, &devPath](const auto &call) {
+        return call.diskId == diskId && call.diskType == diskType && call.devPath == devPath;
+    });
+}
+} // namespace
+
+/**
+ * @tc.name: GetFreeSizeOfVolume_CdcDvrTimed_001
+ * @tc.desc: 车机：DVR 卷查剩余容量经限时 worker 执行 statvfs，成功返回容量。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, GetFreeSizeOfVolume_CdcDvrTimed_001, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeDvrDisk("disk-77-40"));
+    dm.OnVolumeCreated(MakeHubVolume("vol-77-40", "disk-77-40", "uuid-cdc-free", DVR_USB, CDC_EXISTING_PATH));
+    int64_t freeSize = 0;
+    EXPECT_EQ(dm.GetFreeSizeOfVolume("uuid-cdc-free", freeSize), E_OK);
+    EXPECT_GT(freeSize, 0);
+}
+
+/**
+ * @tc.name: GetTotalSizeOfVolume_CdcMediaTimed_001
+ * @tc.desc: 车机：媒体口 U 盘卷查总容量经限时 worker 执行 statvfs，成功返回容量。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, GetTotalSizeOfVolume_CdcMediaTimed_001, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeUsbDisk("disk-8-40"));
+    dm.OnVolumeCreated(MakeHubVolume("vol-8-40", "disk-8-40", "uuid-cdc-total", USB_FLAG, CDC_EXISTING_PATH));
+    int64_t totalSize = 0;
+    EXPECT_EQ(dm.GetTotalSizeOfVolume("uuid-cdc-total", totalSize), E_OK);
+    EXPECT_GT(totalSize, 0);
+}
+
+/**
+ * @tc.name: GetFreeSizeOfVolume_CdcStatvfsFail_001
+ * @tc.desc: 车机：限时 statvfs 失败（挂载路径不存在）时返回 E_STATVFS。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, GetFreeSizeOfVolume_CdcStatvfsFail_001, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeDvrDisk("disk-77-41"));
+    dm.OnVolumeCreated(MakeHubVolume("vol-77-41", "disk-77-41", "uuid-cdc-miss", DVR_USB, CDC_MISSING_PATH));
+    int64_t freeSize = 0;
+    EXPECT_EQ(dm.GetFreeSizeOfVolume("uuid-cdc-miss", freeSize), E_STATVFS);
+    EXPECT_EQ(freeSize, 0);
+}
+
+/**
+ * @tc.name: EnsureFsUuidReady_CdcNoteDiskType_001
+ * @tc.desc: 车机：回读元数据前按卷所属 diskId 登记类型，并把卷节点登记为该盘的别名。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, EnsureFsUuidReady_CdcNoteDiskType_001, TestSize.Level0)
+{
+    MockStorageDaemonAdapter::noteDiskTypeCalls_.clear();
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeDvrDisk("disk-77-42"));
+    VolumeExternal vol = MakeUsbVolume("vol-77-42", "disk-77-42", "", UNMOUNTED);
+    vol.SetFlags(DVR_USB);
+    dm.OnVolumeCreated(vol);
+    VolumeExternal volOut;
+    dm.GetVolumeById("vol-77-42", volOut);
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadMetadata(_, _, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>("uuid-cdc-ens"), SetArgReferee<2>("exfat"), SetArgReferee<3>(""),
+                        Return(ERR_OK)));
+    std::string outUuid;
+    EXPECT_EQ(dm.EnsureFsUuidReady(volOut, outUuid), DiskManagerErrNo::E_OK);
+    EXPECT_TRUE(HasNoteDiskTypeCall("disk-77-42", volOut.GetFlags(), "/dev/block/vol-77-42"));
+}
+
+/**
+ * @tc.name: UpdateVolumeAfterFormat_CdcNoteDiskType_001
+ * @tc.desc: 车机：格式化后回读元数据前按磁盘类型登记 diskId，并把设备路径登记为别名。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, UpdateVolumeAfterFormat_CdcNoteDiskType_001, TestSize.Level0)
+{
+    MockStorageDaemonAdapter::noteDiskTypeCalls_.clear();
+    const std::string devPath = "/dev/block/vol-77-43";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeDvrDisk("disk-77-43"));
+    dm.OnVolumeCreated(MakeUsbVolume("vol-77-43", "disk-77-43", "uuid-cdc-old", UNMOUNTED));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadMetadata(_, _, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>("uuid-cdc-new"), SetArgReferee<2>("ext4"), SetArgReferee<3>(""),
+                        Return(ERR_OK)));
+    EXPECT_EQ(dm.UpdateVolumeAfterFormat("vol-77-43", "ext4", "disk-77-43", "uuid-cdc-old", devPath), E_OK);
+    EXPECT_TRUE(HasNoteDiskTypeCall("disk-77-43", DVR_USB, devPath));
+}
+
+/**
+ * @tc.name: MountVolumeByPath_CdcNoteDiskType_001
+ * @tc.desc: 车机：按路径挂载前按磁盘类型登记 diskId，并把 loop/mapper 路径登记为别名。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, MountVolumeByPath_CdcNoteDiskType_001, TestSize.Level0)
+{
+    MockStorageDaemonAdapter::noteDiskTypeCalls_.clear();
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeUsbDisk("disk-8-mvp-cdc"));
+    VolumeExternal vol = MakeUsbVolume("vol-mvp-cdc", "disk-8-mvp-cdc", "uuid-mvp-cdc", UNMOUNTED);
+    vol.SetLoopPath("/dev/block/dm-mvp-cdc");
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, ReadMetadata(_, _, _, _)).WillOnce(DoAll(
+        SetArgReferee<1>("uuid-mvp-cdc"), SetArgReferee<2>("vfat"), SetArgReferee<3>("label"), Return(ERR_OK)));
+    EXPECT_CALL(sdAdapter, Mount(_, _, _, _, _)).WillOnce(Return(ERR_OK));
+    MountParam param;
+    EXPECT_EQ(dm.MountVolumeByPath("disk-8-mvp-cdc", "/dev/block/dm-mvp-cdc", param), E_OK);
+    EXPECT_TRUE(HasNoteDiskTypeCall("disk-8-mvp-cdc", USB_FLAG, "/dev/block/dm-mvp-cdc"));
+}
+
+/**
+ * @tc.name: GetDiskTypeById_Cdc_001
+ * @tc.desc: 车机：已登记的盘返回其磁盘类型；未登记的盘返回 E_NON_EXIST，出参不变。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, GetDiskTypeById_Cdc_001, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeDvrDisk("disk-77-44"));
+    int32_t diskType = DISK_TYPE_UNKNOWN;
+    EXPECT_EQ(dm.GetDiskTypeById("disk-77-44", diskType), E_OK);
+    EXPECT_EQ(diskType, static_cast<int32_t>(DVR_USB));
+
+    diskType = DISK_TYPE_UNKNOWN;
+    EXPECT_EQ(dm.GetDiskTypeById("disk-77-missing", diskType), E_NON_EXIST);
+    EXPECT_EQ(diskType, static_cast<int32_t>(DISK_TYPE_UNKNOWN));
+}
+#endif
 } // namespace DiskManager
 } // namespace OHOS

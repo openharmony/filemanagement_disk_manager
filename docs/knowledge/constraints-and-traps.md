@@ -95,6 +95,19 @@ IPC 15-20 共享 `cryptVolMutex_`（provider 层）：同一时间只允许一�
 
 `UeventBootstrap::DestroyALLVolume` 在销毁卷前必须先 `ForceUnmount`，确认无残留挂载层后再 `DestroyBlockDeviceNode`，否则禁止执行。
 
+## 车机外卡超时与端口复位陷阱（CDC_STORAGE）
+
+机制见 `storage-daemon-adapter.md`"车机外卡超时与 USB 端口复位"节。
+
+**陷阱**：
+- **超时码是跨仓契约**：适配层按 `E_TIMEOUT_MOUNT`（ReadPartitionTable 另认 `E_GET_PARTITION_TIMEOUT`）判定 daemon 超时并复位端口；改码须与 storage_service 同步，两仓 UT 中模拟或断言的超时码也要一起改，否则用例走不到超时分支。
+- **复位只用于发现链路**：端口下电会直接拔掉盘上已挂载的文件系统。statvfs 等已挂载盘的查询超时不得复位（行车记录仪录像中查容量超时就断电会损坏文件系统）；`UsbHubCtl::RunWithIoTimeout` 的 `reset` 默认 false，确需复位须显式传 true 并评估挂载状态。当前已挂载盘收到 change 事件时，`ReadPartitionTable` 超时仍会复位。
+- **超时的 worker 不会停**：线程分离后继续阻塞在内核 IO 上，传入的函数必须按值捕获，不得引用调用方栈上的对象或出参。
+- **两侧线程上限语义不同，勿统一**：storage_daemon 全局 32 个，达到上限在调用线程同步执行（若返回超时，disk_manager 会把上限误当成当前盘卡死去复位端口）；disk_manager 每端口 16 个，`reset=false` 的查询达到上限直接失败（否则应用的查询会无限期占住 IPC 线程，`OnBlockDiskUevent` 也走同一线程池）。
+- **usbd_cdc 契约耦合**：IPC code 12/13 按 `IUsbd.idl` 方法顺序硬编码，IDL 在前面插入方法会静默调错接口；进程名 `disk_manager` 依赖 usbd_cdc 白名单同版本更新，否则复位全部被拒且只体现为 FAIL 行为事件。
+- **Check 超时的残余风险**：storage_daemon 把检查与修复合计限时 60s，超时后 fsck 仍在后台运行；超时若落在修复阶段，紧接着的挂载会因设备被独占返回 EBUSY，卷被标 DAMAGED，之后只有新的 uevent 才会补挂。
+- **登记表必须随盘清理**：新增按 devPath 登记的入口要以 diskId 为主键、devPath 作别名（`NoteDiskType(diskId, type, devPath)`），否则 `ForgetDiskType` 删不掉，设备号复用后会复位错端口。
+
 ## 修改前检查
 
 - 是否违反了锁顺序？授权/挂载等长等待是否在锁外？
@@ -105,3 +118,4 @@ IPC 15-20 共享 `cryptVolMutex_`（provider 层）：同一时间只允许一�
 - 原子写是否完整？
 - dlopen handler 是否就绪？
 - 删除前是否确认了挂载层已卸载？
+- 车机：超时后是否会复位已挂载的盘？超时 worker 是否只按值捕获？

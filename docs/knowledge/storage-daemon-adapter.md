@@ -89,7 +89,7 @@ adapter LOGI exit
 |------|------|
 | 无缓存 | 每次调用都走 IPC |
 | 无重试 | 失败即返回 |
-| 无超时 | 超时由业务层实现（如 `WaitForPartitionDone` 的 `partitionCv_.wait_until`） |
+| 无超时 | 适配层不计时：超时由业务层实现（如 `WaitForPartitionDone` 的 `partitionCv_.wait_until`）；车机由 storage_daemon 对外卡操作限时，适配层只处理超时码（见"车机外卡超时与 USB 端口复位"节） |
 | 无计时 | 仅 enter/exit LOGI 标记时间边界 |
 | 错误映射 | `FinishDaemonOp`/`FinishMetadataOp` 在 `ret != E_OK` 时上报 fault |
 
@@ -115,7 +115,50 @@ adapter LOGI exit
 
 `DiscoverPartitionsAndVolumes` 中 `ReadPartitionTable` + 每分区 `CreateBlockDeviceNode` + `ReadMetadata` + 可选 `Mount`/`Format` 是**串行同步**调用，无并发/批量化。多分区磁盘发现耗时 ≈ 分区数 × (blkid + mount) 单次耗时。禁止在此串行链路中插入额外的 storage_daemon IPC 或阻塞操作。
 
-**唯一例外（车机需求）**：`CDC_STORAGE` 下每个外置卷自动挂载前串行插入一次 `Check`（207，autoFix=true，见 `disk-volume-lifecycle.md`）。fsck 耗时随卡容量和损坏程度增长，daemon 侧无超时；期间 storage_daemon 的 netlink 线程同步等待 `OnBlockDiskUevent` 返回，后续 uevent 排队。
+**唯一例外（车机需求）**：`CDC_STORAGE` 下每个外置卷自动挂载前串行插入一次 `Check`（207，autoFix=true，见 `disk-volume-lifecycle.md`）。fsck 耗时随卡容量和损坏程度增长，车机上 storage_daemon 对检查与修复合计限时 60s，超时后 fsck 仍在后台运行（残余风险见 `constraints-and-traps.md`）；期间 storage_daemon 的 netlink 线程同步等待 `OnBlockDiskUevent` 返回，后续 uevent 排队。
+
+## 车机外卡超时与 USB 端口复位（CDC_STORAGE）
+
+车机劣质/慢速外卡会让 sgdisk、blkid、fsck 等长时间卡在内核 IO 上，进而卡住串行的 uevent 链路。车机上由 storage_daemon 对外卡操作限时（实现与超时值见 storage_service 仓 `disk-volume-lifecycle.md`），超时返回 `E_TIMEOUT_MOUNT`（13601719）；disk_manager 据此给卡住的盘所在的 USB hub 端口下电再上电，让设备重新枚举、释放卡住的 IO，再经 remove/add 重走发现流程。
+
+### 适配层对超时码的处理
+
+| 方法 | 返回给业务层 | 复位端口 |
+|------|-------------|----------|
+| CreateBlockDeviceNode | 透传 `E_TIMEOUT_MOUNT` | 是 |
+| DestroyBlockDeviceNode | 透传 `E_TIMEOUT_MOUNT` | 否 |
+| ReadPartitionTable | 透传（daemon 返回 `E_TIMEOUT_MOUNT` 或 `E_GET_PARTITION_TIMEOUT` 均按超时处理） | 是 |
+| ReadMetadata | 透传 `E_TIMEOUT_MOUNT` | 是 |
+| GetBlockInfoByType | 透传 `E_TIMEOUT_MOUNT`，出参清空 | 是（按 diskId） |
+| Unmount | 透传 `E_TIMEOUT_MOUNT` | 否 |
+| Check | 透传；`MountDiscoveredVolume` 挂载前检查失败或超时都不阻断挂载 | 否 |
+
+### 端口归属：磁盘类型登记表
+
+适配层维护进程内的登记表（`NoteDiskType`/`ForgetDiskType`），超时时按 diskId 或 devPath 查出磁盘类型，再由 `UsbHubCtl::GetPortByDiskType` 映射端口：
+
+- **diskId → 类型**：`ResolveDiskTypeForEnv`（发现前）、`UpsertDiskAndPublishEvent` 登记；`DestroyALLDisk` 销毁节点成功后、`BuildAndSyncPartitions` 放弃盘时删除。
+- **devPath 别名 → diskId**：`EnsureFsUuidReady`、`UpdateVolumeAfterFormat`、`MountVolumeByPath` 登记卷节点或 loop/mapper 路径，随 `ForgetDiskType` 一起删除，避免设备号复用后命中旧盘类型。
+- **区间匹配**：未登记别名的 `vol-<maj>-<min>` 按同 major、minor 落在磁盘 minor 起 15 个号内归属到该盘（与分区 minor 分配一致）。
+- 查不到类型或类型不在 hub 上（SD 卡、光驱等）时只返回超时码，不复位。
+
+### UsbHubCtl 端口控制
+
+| 项 | 规则 |
+|----|------|
+| 端口映射 | `DVR_USB` → DVR 口（1），`USB_FLAG` → 媒体口（0），其余类型不在 hub 上 |
+| 复位动作 | usbd_cdc `ResetUsbPortPowerState`：下电、等 500ms、上电 |
+| 配额 | 每个端口任意 4 小时内最多 10 次（复位与断电共用），超出只打日志忽略（`SetFault` 未实现） |
+| 并发 | `hubCtlMutex_` 用 `try_to_lock`，已有端口控制在进行时直接跳过，不排队 |
+| DFX | `ReportBehavior`：`UsbHubCtl::ResetPort`/`UsbHubCtl::PowerDown`（SUCCESS/FAIL），不计入故障统计 |
+
+### statvfs 限时（已挂载盘不复位）
+
+`GetFreeSizeOfVolume`/`GetTotalSizeOfVolume` 对 hub 上的盘经 `UsbHubCtl::RunWithIoTimeout` 限时 5s 执行 statvfs，超时返回 `E_STATVFS`，**不复位**（盘已挂载，断电会损坏正在写的文件系统）。worker 每端口上限 16 个（DVR 与媒体口分开计数）；达到上限时 `reset=false` 的调用不启动函数直接返回失败，`reset=true` 的调用在调用线程同步执行。
+
+### usbd_cdc 客户端契约
+
+`UsbdCdcClient` 不依赖 usbd_cdc innerkits，按 `OHOS.UsbdCdc.IUsbd` IDL 自行打包：SA 66724，`CheckSystemAbility` 取代理（不等 SA 加载，盘卡住时不再额外阻塞）；IPC code `12`（ResetUsbPortPowerState）/`13`（SetUsbPortPowerState）按 IDL 方法顺序硬编码；进程名 `disk_manager` 须在 usbd_cdc 白名单内，下电由谁持有就只能由同名进程上电；调用方需 `ohos.permission.MANAGE_USB_CONFIG`（`disk_manager.cfg`）。
 
 ## 死亡监听
 
@@ -142,10 +185,12 @@ IpcDfxScope/RadarParameter/AuditLog 均无 duration 字段（详见 `service-and
 - 加密 U 盘流程改动是否保持在 `cryptVolMutex_` 内、PC_MANAGER 宏下？
 - 动态 so 加载失败是否静默处理？
 - 死亡监听是否正确重置 proxy？
+- 车机：新增访问外卡的 daemon 调用是否需要限时？超时是否应复位端口（只限发现链路，已挂载盘的查询不复位）？新路径是否登记了磁盘类型？
 
 ## 测试指引
 
 - adapter：`storage_daemon_adapter_test`、`storage_daemon_proxy_test`
+- 车机超时与端口复位：`usb_hub_ctl_test`（UsbHubCtl/UsbdCdcClient）、`storage_daemon_adapter_test` 车机下编入的 `storage_daemon_adapter_cdc_test.cpp`（超时码透传、登记表、按端口复位）
 - PC 加密：`pc_encryption_adapter_test`、`crypt_param_test`
 - USB FUSE：`usb_fuse_adapter_test`
 - Fuzz：`cryptparam_fuzzer`

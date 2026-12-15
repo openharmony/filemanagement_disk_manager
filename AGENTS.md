@@ -40,6 +40,7 @@ MTP/PTP 设备不在 DiskType 枚举内，不走 uevent：存储管理部件执�
 | `services/disk_manager/disk/` | 核心业务：DiskManager 单例、uevent 解析、分区表解析、挂载策略、异常卷标记、sysfs 直读 |
 | `services/disk_manager/ipc/` | SA 入口 DiskManagerProvider、IPC 鉴权、空闲卸载（3 分钟） |
 | `services/disk_manager/adapter/` | storage_daemon IPC 适配、加密 U 盘、dlopen 扩展（USB FUSE/PC 加密）、EDM 管控 |
+| `services/disk_manager/cdc/` | 车机（`CDC_STORAGE`）USB hub 端口复位/断电（`UsbHubCtl`）、usbd_cdc SA 轻量客户端 |
 | `services/disk_manager/db/` | BlockInfoTable 内存缓存、VoldataUuidStore 持久化映射 |
 | `services/disk_manager/dfx/` | IpcDfxScope 埋点、HiSysEvent、HiAudit |
 | `services/disk_manager/notification/` | 公共事件发布（VOLUME_*/DISK_*/DISK_UNMOUNTABLE） |
@@ -103,7 +104,7 @@ OnStart 序列：`UeventBootstrap::Init` → `BlockInfoTable::ReloadFromDaemon` 
 ### 平台特性宏（disk_manager.gni，改代码先看编译条件）
 
 - `PC_MANAGER`（pc/2in1/tablet）：加密 U 盘 IPC 15-20、内置盘非 f2fs 直挂
-- `CDC_STORAGE`（car）：DVR_USB 事件仅发 user 0
+- `CDC_STORAGE`（car）：DVR_USB 事件仅发 user 0；外卡 IO 超时处理（daemon 超时码→复位 USB hub 端口、statvfs 限时、挂载前 Check、无分区整盘补挂载），见 `storage-daemon-adapter.md`
 - `HMDFS_FILE_MANAGER`：DFS API（方法数以 `.idl` 为准），宿主在本仓、逻辑归 dfs_service，**勿大改**
 - `EDM_ADAPTER_ENABLE`：edm_adapter.cpp 编入
 
@@ -124,6 +125,7 @@ UT 与 Fuzz 目标清单见 `testing-guide.md`（以 `test/unittest/BUILD.gn`、
 - IDL/Parcel/IPC code/`IStorageDaemonIpcCode` 数值是跨仓兼容契约，禁止擅改；生成代码只改 `.idl`/`.taihe` 源。
 - 不得删除 adapter enter/exit 日志（唯一耗时边界）；uevent 发现串行链路禁插额外 IPC。
 - `DestroyALLVolume` 必须先 `ForceUnmount` 再 `DestroyBlockDeviceNode`（残留挂载层递归删会穿透源数据）。
+- 车机 USB 端口复位只用于发现链路的 daemon 超时；statvfs 等已挂载盘的查询超时不得复位（`UsbHubCtl::RunWithIoTimeout` 的 `reset` 默认 false）。
 - IPC 鉴权五类写死：daemon 回调 uid=0、系统应用+权限、`GetExternal*` 仅权限、加密 U 盘 uid 7060、storage_manager uid 1090。
 - 对外兼容：JS API 错误码变化（非兼容变更）严格禁止；innerkits 错误码、公共事件参数修改须先与用户评估确认（详见对外兼容性节与 constraints-and-traps.md）。
 - 改业务代码必须评估知识库是否需同步更新；需要则与业务代码同一 commit 上库（见知识索引节）。
@@ -136,6 +138,7 @@ UT 与 Fuzz 目标清单见 `testing-guide.md`（以 `test/unittest/BUILD.gn`、
 |--------|--------|
 | 挂载/卸载/挂载策略/uevent/异常卷/分区 | `docs/knowledge/disk-volume-lifecycle.md` |
 | storage_daemon 对接/加密 U 盘/性能边界 | `docs/knowledge/storage-daemon-adapter.md` |
+| 车机外卡超时/USB 端口复位/usbd_cdc（`CDC_STORAGE`） | `docs/knowledge/storage-daemon-adapter.md` |
 | SA 生命周期/鉴权/EDM/格式化授权/DFX/错误码全表 | `docs/knowledge/service-and-dfx.md` |
 | voldata 持久化/BlockInfo 缓存 | `docs/knowledge/data-persistence.md` |
 | 全部陷阱与跨仓契约（EDM 命名勿"修复"等） | `docs/knowledge/constraints-and-traps.md` |
