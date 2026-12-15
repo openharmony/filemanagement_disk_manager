@@ -3699,3 +3699,120 @@ HWTEST_F(UeventBootstrapTest, BlockInfoFailure_DoesNotAffectMarking_TestCase_001
     int32_t ret = UeventBootstrap::HandleDiskAdd(env);
     EXPECT_EQ(ret, DiskManagerErrNo::E_OK);
 }
+
+#ifdef CDC_STORAGE
+static constexpr int CDC_TEST_DISK_MAJOR = 8;
+static constexpr int CDC_TEST_PART_MINOR = 1;
+static constexpr int CDC_DUMP_MIN_LINES = 32;
+static constexpr int CDC_DUMP_FILL_PART_START = 5;
+static constexpr int CDC_READ_PARTITION_TABLE_ARG_DUMP = 1;
+static constexpr int CDC_READ_PARTITION_TABLE_ARG_MAX_VOLUME = 2;
+static constexpr int CDC_DUMP_MAX_VOLUME = 0;
+
+static void ExpectSinglePartitionAddBeforeMount(const std::string &partitionDump, const std::string &fsType)
+{
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), CreateBlockDeviceNode(_, _, _, _))
+        .WillOnce(Return(E_OK))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadPartitionTable(_, _, _))
+        .WillOnce(DoAll(SetArgReferee<CDC_READ_PARTITION_TABLE_ARG_DUMP>(partitionDump),
+                        SetArgReferee<CDC_READ_PARTITION_TABLE_ARG_MAX_VOLUME>(CDC_DUMP_MAX_VOLUME), Return(E_OK)));
+    EXPECT_CALL(DiskManager::GetInstance(), ReplacePartitionsForDisk(_, _))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(DiskManager::GetInstance(), HasDisk(_))
+        .WillOnce(Return(false));
+    EXPECT_CALL(BlockInfoTable::GetInstance(), TryCopyByDiskId(_, _))
+        .WillOnce(Return(false));
+    EXPECT_CALL(BlockInfoTable::GetInstance(), ReadExtDiskInfoFromDaemon(_, _))
+        .WillOnce(Return(-1))
+        .WillOnce(Return(-1));
+    EXPECT_CALL(DiskManager::GetInstance(), OnDiskCreated(_))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(CommonEventPublisher::GetInstance(), PublishDiskChangeImpl(_, _))
+        .Times(1);
+    EXPECT_CALL(DiskManager::GetInstance(), GetDiskById(_, _))
+        .WillOnce(Return(E_OK))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(DiskManager::GetInstance(), OnVolumeCreated(_))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadMetadata(_, _, _, _))
+        .WillOnce(DoAll(SetArgReferee<DISK_METADATA_ARG_UUID>(std::string("uuid-cdc-1")),
+                        SetArgReferee<DISK_METADATA_ARG_TYPE>(fsType),
+                        SetArgReferee<DISK_METADATA_ARG_LABEL>(std::string("")),
+                        Return(E_OK)));
+    EXPECT_CALL(DiskManager::GetInstance(), UpdateVolumeMetadata(_, _, _, _))
+        .WillOnce(Return(E_OK));
+    ExpectIsPartitioningFalse();
+}
+
+/**
+ * @tc.name: HandleDiskAdd_CdcCheckBeforeMount_TestCase_001
+ * @tc.desc: 车机发现期自动挂载前先以 autoFix=true 调用 daemon Check，Check 返回后再挂载。
+ *           本用例仅在 car 平台（car_device_enable=true）构建。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(UeventBootstrapTest, HandleDiskAdd_CdcCheckBeforeMount_TestCase_001, TestSize.Level0)
+{
+    UeventEnv env = MakeUenv("add", CDC_TEST_DISK_MAJOR, CDC_TEST_PART_MINOR,
+                             "/devices/sda", "disk", "block", "sda");
+    ExpectSinglePartitionAddBeforeMount("DISK gpt\nPART 1\n", "exfat");
+    Expectation check = EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(),
+                                    Check("/dev/block/vol-8-2", "exfat", true))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(DiskManager::GetInstance(), Mount("vol-8-2", _))
+        .After(check)
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(DiskManager::GetInstance(), MarkVolumeAbnormal(_, _))
+        .Times(0);
+    int32_t ret = UeventBootstrap::HandleDiskAdd(env);
+    EXPECT_EQ(ret, DiskManagerErrNo::E_OK);
+}
+
+/**
+ * @tc.name: HandleDiskAdd_CdcCheckFailedStillMount_TestCase_002
+ * @tc.desc: 车机挂载前检查修复失败不阻断挂载，挂载成功不标记异常。
+ *           本用例仅在 car 平台（car_device_enable=true）构建。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(UeventBootstrapTest, HandleDiskAdd_CdcCheckFailedStillMount_TestCase_002, TestSize.Level0)
+{
+    UeventEnv env = MakeUenv("add", CDC_TEST_DISK_MAJOR, CDC_TEST_PART_MINOR,
+                             "/devices/sda", "disk", "block", "sda");
+    ExpectSinglePartitionAddBeforeMount("DISK gpt\nPART 1\n", "exfat");
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Check(_, "exfat", true))
+        .WillOnce(Return(E_DAEMON_IPC_FAILED));
+    EXPECT_CALL(DiskManager::GetInstance(), Mount(_, _))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(DiskManager::GetInstance(), MarkVolumeAbnormal(_, _))
+        .Times(0);
+    int32_t ret = UeventBootstrap::HandleDiskAdd(env);
+    EXPECT_EQ(ret, DiskManagerErrNo::E_OK);
+}
+
+/**
+ * @tc.name: HandleDiskAdd_CdcUserdataSkipCheck_TestCase_003
+ * @tc.desc: 车机 userdata 分区不做挂载前检查修复，直接挂载。
+ *           本用例仅在 car 平台（car_device_enable=true）构建。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(UeventBootstrapTest, HandleDiskAdd_CdcUserdataSkipCheck_TestCase_003, TestSize.Level0)
+{
+    UeventEnv env = MakeUenv("add", CDC_TEST_DISK_MAJOR, CDC_TEST_PART_MINOR,
+                             "/devices/sda", "disk", "block", "sda");
+    // 分区表超过 MIN_LINES 行且含 userdata 行，触发 userdata 识别
+    std::string partitionDump = "DISK gpt\nPART 1\nPART 2\nPART 3\nPART 4 userdata\n";
+    for (int i = CDC_DUMP_FILL_PART_START; i <= CDC_DUMP_MIN_LINES + 1; i++) {
+        partitionDump += "PART " + std::to_string(i) + "\n";
+    }
+    ExpectSinglePartitionAddBeforeMount(partitionDump, "f2fs");
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Check(_, _, _))
+        .Times(0);
+    EXPECT_CALL(DiskManager::GetInstance(), Mount(_, _))
+        .WillOnce(Return(E_OK));
+    int32_t ret = UeventBootstrap::HandleDiskAdd(env);
+    EXPECT_EQ(ret, DiskManagerErrNo::E_OK);
+}
+#endif // CDC_STORAGE

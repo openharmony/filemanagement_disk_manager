@@ -86,6 +86,7 @@
   - `SetVolumeDescription` 允许修改卷标（label 工具直写元数据区，不依赖挂载）；`LABEL_SUPPORTED_FS_TYPES`（ntfs/exfat/hmfs/f2fs）白名单仍把关，ext4 无 SetLabel 实现（存量缺口）。
   - `UmountVolumeByPath` 与 UNMOUNTED 同等按"已卸载"拒绝（`E_VOL_STATE`），避免空转 `DoUnmountVolume`。
   - 既有豁免：`Unmount` 幂等返回 E_OK；`Format`/`Partition`/`FormatPartition` 操作白名单已含 DAMAGED。
+- 车机（`CDC_STORAGE`）挂载前检查修复：`MountDiscoveredVolume` 过门禁后、`Mount` 前，对非 userdata 卷调 daemon `Check(autoFix=true)`（检查出需修复时 daemon 自动 Repair）。失败只打 LOGW、照常挂载；不改卷状态，不发 CHECKING/REPAIR 广播。add/change 触发的发现期挂载都生效，光驱不走此路径。
 
 ## sysfs 直读（SysfsReader）
 

@@ -115,6 +115,8 @@ adapter LOGI exit
 
 `DiscoverPartitionsAndVolumes` 中 `ReadPartitionTable` + 每分区 `CreateBlockDeviceNode` + `ReadMetadata` + 可选 `Mount`/`Format` 是**串行同步**调用，无并发/批量化。多分区磁盘发现耗时 ≈ 分区数 × (blkid + mount) 单次耗时。禁止在此串行链路中插入额外的 storage_daemon IPC 或阻塞操作。
 
+**唯一例外（车机需求）**：`CDC_STORAGE` 下每个外置卷自动挂载前串行插入一次 `Check`（207，autoFix=true，见 `disk-volume-lifecycle.md`）。fsck 耗时随卡容量和损坏程度增长，daemon 侧无超时；期间 storage_daemon 的 netlink 线程同步等待 `OnBlockDiskUevent` 返回，后续 uevent 排队。
+
 ## 死亡监听
 
 `SdDeathRecipient` 实现 `IRemoteObject::DeathRecipient`，`OnRemoteDied` 重置 `storageDaemon_` proxy 为 nullptr。storage_daemon 崩溃后，下次调用 `EnsureProxyReady` 会重新 `GetSystemAbility(5004)`。`ResetSdProxy` 持锁移除并清空 `storageDaemon_` 与 `deathRecipient_`（幂等）；业务方法持锁内拷贝的副本在锁外 IPC，daemon 崩溃时副本调用返回 IPC 错误而非空指针崩溃。`DiskManagerClient::Connect` 同为三段式：`LoadSystemAbility` 等待（本地兜底上界 `SA_LOAD_WAIT_TIMEOUT_MS`，实际由 samgr 拉起回调时延决定：非穿戴默认 4s / 穿戴 12s，成功路径毫秒级）在锁外，不阻塞死亡回调与其他业务线程。
