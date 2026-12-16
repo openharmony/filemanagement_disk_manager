@@ -18,11 +18,14 @@
 #include "usb_manager_proxy.h"
 #include "enterprise_device_mgr_proxy.h"
 #include "external_storage_device_info.h"
+#include "application_manager_proxy.h"
+#include "application_instance.h"
 
 #include "disk_manager.h"
 #include "disk_manager_errno.h"
 #include "disk_manager_hilog.h"
 #include "disk_manager_utils.h"
+#include "ipc_caller_auth.h"
 
 namespace OHOS {
 namespace DiskManager {
@@ -146,6 +149,38 @@ bool EdmAdapter::IsExternalOddBurnAllowed(int32_t userId,
         return false; // 不在白名单，禁止刻录
     }
     return true; // 允许刻录
+}
+
+bool EdmAdapter::IsOddAppAllowed(int32_t controlType, int32_t callerUserId)
+{
+    LOGI("IsOddAppAllowed enter, controlType=%{public}d userId=%{public}d", controlType, callerUserId);
+    if (!IpcCallerAuth::IsCallingHapToken()) {
+        LOGI("IsOddAppAllowed non-HAP caller, allow, controlType=%{public}d", controlType);
+        return true;
+    }
+    if (controlType != ODD_CONTROL_TYPE_BURN && controlType != ODD_CONTROL_TYPE_ERASE) {
+        LOGE("IsOddAppAllowed invalid controlType=%{public}d", controlType);
+        return false;
+    }
+
+    std::string callerBundle = IpcCallerAuth::GetCallingBundleOrNativeProcessName();
+    std::string appIdentifier;
+    if (!callerBundle.empty()) {
+        appIdentifier = EDM::ApplicationInstanceHandle::GetAppIdentifierByBundleName(
+            callerBundle, callerUserId);
+    }
+    LOGI("IsOddAppAllowed appIdentifier %{public}s, bundle=%{public}s userId=%{public}d",
+         appIdentifier.empty() ? "empty" : "resolved", callerBundle.c_str(), callerUserId);
+
+    auto proxy = EDM::ApplicationManagerProxy::GetApplicationManagerProxy();
+    if (proxy == nullptr) {
+        LOGE("IsOddAppAllowed ApplicationManagerProxy is null, deny, controlType=%{public}d", controlType);
+        return false;
+    }
+    bool allowed = proxy->IsAllowedOddApp(controlType, appIdentifier);
+    LOGI("IsOddAppAllowed result=%{public}d, controlType=%{public}d bundle=%{public}s",
+         allowed, controlType, callerBundle.c_str());
+    return allowed;
 }
 
 bool EdmAdapter::IsEdmControlMountEnabled(const VolumeExternal &volume, const MountParam &mountParam)

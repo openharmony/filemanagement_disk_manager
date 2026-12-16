@@ -19,12 +19,19 @@
 #include <securec.h>
 
 #include "adapter/edm_adapter.h"
+#include "application_instance.h"
+#include "application_manager_proxy.h"
 #include "disk.h"
 #include "disk_manager_errno.h"
 #include "disk_manager_mock.h"
 #include "mock_parameters.h"
 
+extern int32_t g_accessTokenType;
+extern int32_t g_hapTokenInfoRet;
+extern std::string g_hapBundleName;
+
 using namespace OHOS::DiskManager;
+using namespace OHOS::EDM;
 using namespace testing;
 using namespace testing::ext;
 
@@ -34,12 +41,22 @@ public:
     {
         OHOS::system::g_mockGetParameterResult.clear();
         OHOS::system::g_mockSataOddBurnDisabledResult.clear();
+        g_accessTokenType = 1;
+        g_hapTokenInfoRet = 0;
+        g_hapBundleName = "com.ohos.valid";
+        ApplicationManagerProxy::Reset();
+        ApplicationInstanceHandle::Reset();
     }
     void TearDown() override
     {
         auto &dm = DiskManager::GetInstance();
         Mock::VerifyAndClearExpectations(&dm);
         Mock::AllowLeak(&dm);
+        g_accessTokenType = 1;
+        g_hapTokenInfoRet = 0;
+        g_hapBundleName = "com.ohos.valid";
+        ApplicationManagerProxy::Reset();
+        ApplicationInstanceHandle::Reset();
     }
 };
 
@@ -156,4 +173,82 @@ HWTEST_F(EdmAdapterTest, IsEdmControlMountEnabled_FromEdmMountSkipIntercept_Retu
     param.SetFromEdmMount(true);
     auto &adapter = EdmAdapter::GetInstance();
     EXPECT_FALSE(adapter.IsEdmControlMountEnabled(vol, param));
+}
+
+// --- IsOddAppAllowed ---
+
+HWTEST_F(EdmAdapterTest, IsOddAppAllowed_NonHapCaller_ReturnsTrue_001, TestSize.Level0)
+{
+    g_accessTokenType = 1;
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_TRUE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_BURN, 100));
+    EXPECT_EQ(ApplicationManagerProxy::MockCallCount(), 0);
+    EXPECT_EQ(ApplicationInstanceHandle::MockCallCount(), 0);
+}
+
+HWTEST_F(EdmAdapterTest, IsOddAppAllowed_InvalidControlType_ReturnsFalse_001, TestSize.Level0)
+{
+    g_accessTokenType = 0;
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_FALSE(adapter.IsOddAppAllowed(2, 100));
+    EXPECT_EQ(ApplicationManagerProxy::MockCallCount(), 0);
+}
+
+HWTEST_F(EdmAdapterTest, IsOddAppAllowed_ProxyUnavailable_ReturnsFalse_001, TestSize.Level0)
+{
+    g_accessTokenType = 0;
+    ApplicationManagerProxy::MockProxyAvailable() = false;
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_FALSE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_BURN, 100));
+    EXPECT_EQ(ApplicationInstanceHandle::MockCallCount(), 1);
+}
+
+HWTEST_F(EdmAdapterTest, IsOddAppAllowed_HapAllowed_ReturnsTrue_001, TestSize.Level0)
+{
+    g_accessTokenType = 0;
+    g_hapBundleName = "com.ohos.allowed";
+    ApplicationInstanceHandle::MockAppIdentifier() = "app-allowed";
+    ApplicationManagerProxy::MockAllowed() = true;
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_TRUE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_BURN, 100));
+    EXPECT_EQ(ApplicationInstanceHandle::MockLastBundleName(), "com.ohos.allowed");
+    EXPECT_EQ(ApplicationInstanceHandle::MockLastUserId(), 100);
+    EXPECT_EQ(ApplicationManagerProxy::MockLastControlType(), ODD_CONTROL_TYPE_BURN);
+    EXPECT_EQ(ApplicationManagerProxy::MockLastAppIdentifier(), "app-allowed");
+    EXPECT_EQ(ApplicationManagerProxy::MockCallCount(), 1);
+}
+
+HWTEST_F(EdmAdapterTest, IsOddAppAllowed_HapDenied_ReturnsFalse_001, TestSize.Level0)
+{
+    g_accessTokenType = 0;
+    ApplicationManagerProxy::MockAllowed() = false;
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_FALSE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_ERASE, 100));
+    EXPECT_EQ(ApplicationManagerProxy::MockLastControlType(), ODD_CONTROL_TYPE_ERASE);
+    EXPECT_EQ(ApplicationManagerProxy::MockCallCount(), 1);
+}
+
+HWTEST_F(EdmAdapterTest, IsOddAppAllowed_EmptyBundle_PassesEmptyIdentifier_001, TestSize.Level0)
+{
+    g_accessTokenType = 0;
+    g_hapBundleName.clear();
+    ApplicationInstanceHandle::MockAppIdentifier() = "should-not-be-used";
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_TRUE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_ERASE, 100));
+    EXPECT_EQ(ApplicationInstanceHandle::MockCallCount(), 0);
+    EXPECT_TRUE(ApplicationManagerProxy::MockLastAppIdentifier().empty());
+    EXPECT_EQ(ApplicationManagerProxy::MockCallCount(), 1);
+}
+
+HWTEST_F(EdmAdapterTest, IsOddAppAllowed_WhitelistUpdated_NoCache_001, TestSize.Level0)
+{
+    g_accessTokenType = 0;
+    ApplicationManagerProxy::MockAllowed() = false;
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_FALSE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_BURN, 100));
+
+    ApplicationManagerProxy::MockAllowed() = true;
+    EXPECT_TRUE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_BURN, 100));
+    EXPECT_EQ(ApplicationManagerProxy::MockCallCount(), 2);
+    EXPECT_EQ(ApplicationInstanceHandle::MockCallCount(), 2);
 }

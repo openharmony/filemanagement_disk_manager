@@ -120,7 +120,11 @@ ohos_shared_library("disk_manager_server") {
   ]
 
   if (disk_manager_edm_enable) {
-    external_deps += [ "enterprise_device_management:edmservice_kits" ]
+    external_deps += [
+      "enterprise_device_management:edmservice_kits",
+      "napi:ace_napi",
+      "node:node_header_notice",
+    ]
   }
 
   subsystem_name = "filemanagement"

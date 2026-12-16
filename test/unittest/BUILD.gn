@@ -53,8 +53,12 @@ ohos_unittest("disk_manager_common_event_publisher_test") {
   ]
 
   if (disk_manager_edm_enable) {
-    sources +=
-        [ "//foundation/filemanagement/disk_manager/services/disk_manager/src/adapter/edm_adapter.cpp" ]
+    sources += [
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/adapter/edm_adapter.cpp",
+      "//foundation/filemanagement/disk_manager/utils/src/ipc_caller_auth.cpp",
+      "//foundation/filemanagement/disk_manager/test/mock/mock_accesstoken_kit.cpp",
+      "//foundation/filemanagement/disk_manager/test/mock/mock_ipc_skeleton.cpp",
+    ]
   }
 
   configs = [ ":disk_manager_unittest_common" ]
@@ -65,6 +69,7 @@ ohos_unittest("disk_manager_common_event_publisher_test") {
     "dlclose=MockDlclose",
     "dlerror=MockDlerror",
     "GET_FREE_SIZE_TIMEOUT_S=0",
+    "IPCSkeleton=MockIPCSkeleton",
   ]
 
   if (car_device_enable) {
@@ -92,7 +97,11 @@ ohos_unittest("disk_manager_common_event_publisher_test") {
   ]
 
   if (disk_manager_edm_enable) {
-    external_deps += [ "enterprise_device_management:edmservice_kits" ]
+    external_deps += [
+      "enterprise_device_management:edmservice_kits",
+      "napi:ace_napi",
+      "node:node_header_notice",
+    ]
   }
 
   subsystem_name = "filemanagement"
@@ -252,8 +261,12 @@ ohos_unittest("disk_manager_server_test") {
   ]
 
   if (disk_manager_edm_enable) {
-    sources +=
-        [ "//foundation/filemanagement/disk_manager/services/disk_manager/src/adapter/edm_adapter.cpp" ]
+    sources += [
+      "//foundation/filemanagement/disk_manager/services/disk_manager/src/adapter/edm_adapter.cpp",
+      "//foundation/filemanagement/disk_manager/utils/src/ipc_caller_auth.cpp",
+      "//foundation/filemanagement/disk_manager/test/mock/mock_accesstoken_kit.cpp",
+      "//foundation/filemanagement/disk_manager/test/mock/mock_ipc_skeleton.cpp",
+    ]
   }
 
   configs = [
@@ -265,6 +278,7 @@ ohos_unittest("disk_manager_server_test") {
     "StorageDaemonAdapter=MockStorageDaemonAdapter",
     "UsbFuseAdapter=MockUsbFuseAdapter",
     "UeventBootstrap=MockUeventBootstrap",
+    "IPCSkeleton=MockIPCSkeleton",
     "FindParameter=MockFindParameter",
     "GetParameterValue=MockGetParameterValue",
     "GET_FREE_SIZE_TIMEOUT_S=0",
@@ -301,7 +315,11 @@ ohos_unittest("disk_manager_server_test") {
   ]
 
   if (disk_manager_edm_enable) {
-    external_deps += [ "enterprise_device_management:edmservice_kits" ]
+    external_deps += [
+      "enterprise_device_management:edmservice_kits",
+      "napi:ace_napi",
+      "node:node_header_notice",
+    ]
   }
 
   subsystem_name = "filemanagement"
@@ -678,6 +696,9 @@ if (disk_manager_edm_enable) {
     sources = [
       "edm_adapter_test.cpp",
       "//foundation/filemanagement/disk_manager/services/disk_manager/src/adapter/edm_adapter.cpp",
+      "//foundation/filemanagement/disk_manager/utils/src/ipc_caller_auth.cpp",
+      "//foundation/filemanagement/disk_manager/test/mock/mock_accesstoken_kit.cpp",
+      "//foundation/filemanagement/disk_manager/test/mock/mock_ipc_skeleton.cpp",
       "//foundation/filemanagement/disk_manager/test/mock/mock_disk_manager.cpp",
       "//foundation/filemanagement/disk_manager/test/mock/mock_parameters.cpp",
       "//foundation/filemanagement/disk_manager/utils/src/disk_manager_utils.cpp",
@@ -694,6 +715,7 @@ if (disk_manager_edm_enable) {
   ]
   defines = [
       "GetParameter=MockGetParameter",
+      "IPCSkeleton=MockIPCSkeleton",
       "private = public",
     ]
 
@@ -710,6 +732,8 @@ if (disk_manager_edm_enable) {
       "hilog:libhilog",
       "init:libbegetutil",
       "ipc:ipc_single",
+      "napi:ace_napi",
+      "node:node_header_notice",
     ]
 
     subsystem_name = "filemanagement"
@@ -883,7 +907,12 @@ ohos_unittest("disk_manager_provider_test") {
   ]
 
   if (disk_manager_edm_enable) {
-    external_deps += [ "enterprise_device_management:edmservice_kits" ]
+    external_deps += [
+      "enterprise_device_management:edmservice_kits",
+      "napi:ace_napi",
+      "node:node_header_notice",
+    ]
+    defines += [ "EDM_ADAPTER_ENABLE" ]
   }
 
   subsystem_name = "filemanagement"
