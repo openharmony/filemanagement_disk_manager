@@ -25,11 +25,48 @@
 
 #include <gtest/gtest.h>
 
-#include "disk.h"
+#include <vector>
+
+#include "common_event_data.h"
+#include "common_event_manager.h"
 #include "common_event_support.h"
+#include "disk.h"
 #include "notification/common_event_publisher.h"
 #include "volume_external.h"
 #include "want.h"
+
+namespace {
+
+std::vector<OHOS::AAFwk::Want> gPublishedCommonEventWants;
+
+constexpr int32_t kOpticalDiskInserted = 0;
+constexpr int32_t kOpticalDiskRemoved = 1;
+constexpr int32_t kOpticalVolumeMounted = 2;
+constexpr int32_t kOpticalVolumeUnmounted = 3;
+
+const OHOS::AAFwk::Want *FindPublishedEvent(const std::string &action)
+{
+    for (const auto &want : gPublishedCommonEventWants) {
+        if (want.GetAction() == action) {
+            return &want;
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
+namespace OHOS {
+namespace EventFwk {
+
+bool CommonEventManager::PublishCommonEvent(const CommonEventData &data)
+{
+    gPublishedCommonEventWants.emplace_back(data.GetWant());
+    return true;
+}
+
+} // namespace EventFwk
+} // namespace OHOS
 
 namespace OHOS {
 namespace DiskManager {
@@ -87,6 +124,7 @@ public:
 
     void SetUp() override
     {
+        gPublishedCommonEventWants.clear();
         GTEST_LOG_(INFO) << "CommonEventPublisherTest SetUp";
     }
 
@@ -182,6 +220,140 @@ HWTEST_F(CommonEventPublisherTest, PublishDiskChange_TestCase_001, TestSize.Leve
     EXPECT_NO_THROW(CommonEventPublisher::PublishDiskChange(DiskEventKind::REMOVED, diskRemoved));
 
     GTEST_LOG_(INFO) << "PublishDiskChange_TestCase_001 End";
+}
+
+/**
+ * @tc.name: PublishVolumeChange_001
+ * @tc.desc: 验证光驱卷挂载事件和新事件的状态值。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(CommonEventPublisherTest, PublishVolumeChange_001, TestSize.Level1)
+{
+    VolumeExternal volume = MakeSampleVolume();
+    volume.SetFlags(CD_FLAG);
+
+    gPublishedCommonEventWants.clear();
+    CommonEventPublisher::PublishVolumeChange(MOUNTED, volume);
+
+    EXPECT_NE(FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_VOLUME_MOUNTED), nullptr);
+    const AAFwk::Want *opticalWant =
+        FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_EXTERNAL_STORAGE_STATE_CHANGE);
+    ASSERT_NE(opticalWant, nullptr);
+    EXPECT_EQ(opticalWant->GetParams().GetIntParam("state", -1), kOpticalVolumeMounted);
+}
+
+/**
+ * @tc.name: PublishVolumeChange_002
+ * @tc.desc: 验证光驱卷卸载事件和新事件的状态值。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(CommonEventPublisherTest, PublishVolumeChange_002, TestSize.Level1)
+{
+    VolumeExternal volume = MakeSampleVolume();
+    volume.SetFlags(CD_FLAG);
+
+    gPublishedCommonEventWants.clear();
+    CommonEventPublisher::PublishVolumeChange(UNMOUNTED, volume);
+
+    EXPECT_NE(FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_VOLUME_UNMOUNTED), nullptr);
+    const AAFwk::Want *opticalWant =
+        FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_EXTERNAL_STORAGE_STATE_CHANGE);
+    ASSERT_NE(opticalWant, nullptr);
+    EXPECT_EQ(opticalWant->GetParams().GetIntParam("state", -1), kOpticalVolumeUnmounted);
+}
+
+/**
+ * @tc.name: PublishVolumeChange_003
+ * @tc.desc: 验证非光驱卷不发送外置存储状态变更事件。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(CommonEventPublisherTest, PublishVolumeChange_003, TestSize.Level2)
+{
+    VolumeExternal volume = MakeSampleVolume();
+
+    gPublishedCommonEventWants.clear();
+    CommonEventPublisher::PublishVolumeChange(UNMOUNTED, volume);
+
+    EXPECT_NE(FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_VOLUME_UNMOUNTED), nullptr);
+    EXPECT_EQ(FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_EXTERNAL_STORAGE_STATE_CHANGE), nullptr);
+}
+
+/**
+ * @tc.name: PublishVolumeChange_004
+ * @tc.desc: 验证光驱非挂载或卸载状态不发送外置存储状态变更事件。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(CommonEventPublisherTest, PublishVolumeChange_004, TestSize.Level2)
+{
+    VolumeExternal volume = MakeSampleVolume();
+    volume.SetFlags(CD_FLAG);
+
+    gPublishedCommonEventWants.clear();
+    CommonEventPublisher::PublishVolumeChange(EJECTING, volume);
+
+    EXPECT_NE(FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_VOLUME_EJECT), nullptr);
+    EXPECT_EQ(FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_EXTERNAL_STORAGE_STATE_CHANGE), nullptr);
+}
+
+/**
+ * @tc.name: PublishDiskChange_001
+ * @tc.desc: 验证光驱插入事件和新事件的状态值。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(CommonEventPublisherTest, PublishDiskChange_001, TestSize.Level1)
+{
+    Disk disk("disk-optical-inserted", kUtDiskSizeBytes, "/dev/block/disk-optical-inserted", CD_FLAG);
+
+    gPublishedCommonEventWants.clear();
+    CommonEventPublisher::PublishDiskChange(DiskEventKind::MOUNTED, disk);
+
+    EXPECT_NE(FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_DISK_MOUNTED), nullptr);
+    const AAFwk::Want *opticalWant =
+        FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_EXTERNAL_STORAGE_STATE_CHANGE);
+    ASSERT_NE(opticalWant, nullptr);
+    EXPECT_EQ(opticalWant->GetParams().GetIntParam("state", -1), kOpticalDiskInserted);
+}
+
+/**
+ * @tc.name: PublishDiskChange_002
+ * @tc.desc: 验证光驱拔出事件和新事件的状态值。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(CommonEventPublisherTest, PublishDiskChange_002, TestSize.Level1)
+{
+    Disk disk("disk-optical-removed", kUtRemovedDiskSizeBytes, "/dev/block/disk-optical-removed", CD_FLAG);
+
+    gPublishedCommonEventWants.clear();
+    CommonEventPublisher::PublishDiskChange(DiskEventKind::REMOVED, disk);
+
+    EXPECT_NE(FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_DISK_REMOVED), nullptr);
+    const AAFwk::Want *opticalWant =
+        FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_EXTERNAL_STORAGE_STATE_CHANGE);
+    ASSERT_NE(opticalWant, nullptr);
+    EXPECT_EQ(opticalWant->GetParams().GetIntParam("state", -1), kOpticalDiskRemoved);
+}
+
+/**
+ * @tc.name: PublishDiskChange_003
+ * @tc.desc: 验证非光驱磁盘不发送外置存储状态变更事件。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(CommonEventPublisherTest, PublishDiskChange_003, TestSize.Level2)
+{
+    Disk disk = MakeSampleDisk();
+
+    gPublishedCommonEventWants.clear();
+    CommonEventPublisher::PublishDiskChange(DiskEventKind::MOUNTED, disk);
+
+    EXPECT_NE(FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_DISK_MOUNTED), nullptr);
+    EXPECT_EQ(FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_EXTERNAL_STORAGE_STATE_CHANGE), nullptr);
 }
 
 #ifdef CDC_STORAGE

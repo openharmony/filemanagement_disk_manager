@@ -71,6 +71,13 @@ const VolumeStateInfo STATE_INFOS[] = {
     {FORMAT_FINISH_FAIL, "FORMAT_FINISH_FAIL", EventFwk::CommonEventSupport::COMMON_EVENT_DISK_VOLUME_STATE_CHANGE},
 };
 
+enum class OpticalDriveState {
+    DISK_INSERTED = 0,
+    DISK_REMOVED = 1,
+    VOLUME_MOUNTED = 2,
+    VOLUME_UNMOUNTED = 3,
+};
+
 #ifndef GET_FREE_SIZE_TIMEOUT_S
 constexpr int32_t GET_FREE_SIZE_TIMEOUT_S = 5;
 #endif
@@ -172,6 +179,51 @@ std::string ReasonCodeToMessage(int32_t reasonCode)
 }
 } // namespace
 
+void CommonEventPublisher::PublishOpticalDriveVolumeStateChange(
+    VolumeState notifyCode,
+    const VolumeExternal &volume)
+{
+    if (volume.GetFlags() != CD_FLAG || (notifyCode != MOUNTED && notifyCode != UNMOUNTED)) {
+        return;
+    }
+    OpticalDriveState opticalState = notifyCode == MOUNTED ?
+        OpticalDriveState::VOLUME_MOUNTED : OpticalDriveState::VOLUME_UNMOUNTED;
+    AAFwk::Want opticalWant;
+    AAFwk::WantParams wantParams;
+    wantParams.SetParam("volumeId", AAFwk::String::Box(volume.GetId()));
+    wantParams.SetParam("diskId", AAFwk::String::Box(volume.GetDiskId()));
+    wantParams.SetParam("uuid", AAFwk::String::Box(volume.GetUuid()));
+    wantParams.SetParam("diskType", AAFwk::String::Box(std::to_string(volume.GetFlags())));
+    wantParams.SetParam("state", AAFwk::Integer::Box(static_cast<int32_t>(opticalState)));
+    wantParams.SetParam("path", AAFwk::String::Box(volume.GetPath()));
+    wantParams.SetParam("fsType", AAFwk::Integer::Box(volume.GetFsType()));
+    opticalWant.SetAction(EventFwk::CommonEventSupport::COMMON_EVENT_EXTERNAL_STORAGE_STATE_CHANGE);
+    opticalWant.SetParams(wantParams);
+    EventFwk::CommonEventData opticalData{opticalWant};
+    bool opticalRet = EventFwk::CommonEventManager::PublishCommonEvent(opticalData);
+    LOGI("CommonEventPublisher external storage ret=%{public}d, id=%{public}s, volumeState=%{public}d",
+        opticalRet, volume.GetId().c_str(), static_cast<int32_t>(opticalState));
+}
+
+void CommonEventPublisher::PublishOpticalDriveDiskStateChange(DiskEventKind kind, const Disk &disk)
+{
+    if (disk.GetDiskType() != CD_FLAG) {
+        return;
+    }
+    OpticalDriveState opticalState = kind == DiskEventKind::MOUNTED ?
+        OpticalDriveState::DISK_INSERTED : OpticalDriveState::DISK_REMOVED;
+    AAFwk::Want opticalWant;
+    AAFwk::WantParams wantParams;
+    wantParams.SetParam("diskId", AAFwk::String::Box(disk.GetDiskId()));
+    wantParams.SetParam("state", AAFwk::Integer::Box(static_cast<int32_t>(opticalState)));
+    opticalWant.SetAction(EventFwk::CommonEventSupport::COMMON_EVENT_EXTERNAL_STORAGE_STATE_CHANGE);
+    opticalWant.SetParams(wantParams);
+    EventFwk::CommonEventData opticalData{opticalWant};
+    bool opticalRet = EventFwk::CommonEventManager::PublishCommonEvent(opticalData);
+    LOGI("CommonEventPublisher external storage ret=%{public}d, diskId=%{public}s, diskState=%{public}d",
+        opticalRet, disk.GetDiskId().c_str(), static_cast<int32_t>(opticalState));
+}
+
 void CommonEventPublisher::PublishVolumeChange(VolumeState notifyCode, const VolumeExternal &volume)
 {
     AAFwk::Want want;
@@ -223,6 +275,7 @@ void CommonEventPublisher::PublishVolumeChange(VolumeState notifyCode, const Vol
 #endif
     bool publishRet = EventFwk::CommonEventManager::PublishCommonEvent(commonData);
     LOGI("CommonEventPublisher PublishCommonEvent ret=%{public}d, id=%{public}s", publishRet, volume.GetId().c_str());
+    PublishOpticalDriveVolumeStateChange(notifyCode, volume);
 }
 
 void CommonEventPublisher::PublishVolumeResult(VolumeState notifyCode, const VolumeExternal &volume)
@@ -331,6 +384,7 @@ void CommonEventPublisher::PublishDiskChange(DiskEventKind kind, const Disk &dis
     bool publishRet = EventFwk::CommonEventManager::PublishCommonEvent(commonData);
     LOGI("CommonEventPublisher PublishCommonEvent ret=%{public}d diskId=%{public}s", publishRet,
          disk.GetDiskId().c_str());
+    PublishOpticalDriveDiskStateChange(kind, disk);
 }
 } // namespace DiskManager
 } // namespace OHOS
