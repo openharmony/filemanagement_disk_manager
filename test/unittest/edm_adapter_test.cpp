@@ -18,6 +18,7 @@
 #include <gmock/gmock.h>
 #include <securec.h>
 
+#include "accesstoken_kit.h"
 #include "adapter/edm_adapter.h"
 #include "application_instance.h"
 #include "application_manager_proxy.h"
@@ -25,10 +26,6 @@
 #include "disk_manager_errno.h"
 #include "disk_manager_mock.h"
 #include "mock_parameters.h"
-
-extern int32_t g_accessTokenType;
-extern int32_t g_hapTokenInfoRet;
-extern std::string g_hapBundleName;
 
 using namespace OHOS::DiskManager;
 using namespace OHOS::EDM;

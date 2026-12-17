@@ -43,14 +43,7 @@
 #include "authorization_client.h"
 #include "authorization_common.h"
 #include "account_error_no.h"
-
-extern int32_t g_accessTokenType;
-extern bool g_isSystemApp;
-extern int32_t g_permissionGranted;
-extern std::string g_nativeProcessName;
-#ifdef EDM_ADAPTER_ENABLE
-extern std::string g_hapBundleName;
-#endif
+#include "accesstoken_kit.h"
 
 constexpr int32_t MOCK_PERMISSION_GRANTED = 0;
 constexpr int32_t MOCK_PERMISSION_DENIED = -1;

@@ -14,6 +14,8 @@
  */
 #include "edm_adapter.h"
 
+#include <string>
+
 #include "parameters.h"
 #include "usb_manager_proxy.h"
 #include "enterprise_device_mgr_proxy.h"

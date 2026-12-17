@@ -83,8 +83,6 @@ constexpr int64_t BURN_EDM_CONTROL_EVENT_ID = 0x00F000008;
 constexpr const char *BURN_REPORT_VERSION = "1.0";
 // PrepareBurn 内部标记：EDM 策略禁止刻录；非错误码，仅 Burn 层据此上报审计事件后对外映射为 E_NOT_SUPPORT。
 constexpr int32_t EDM_BURN_DENIED_MARK = -2;
-// PrepareBurn 内部标记：EDM 应用级白名单禁止刻录；处理方式与 EDM_BURN_DENIED_MARK 一致。
-constexpr int32_t EDM_APP_DENIED_MARK = -3;
 constexpr int32_t LIST_FILES_PAGE_SIZE = 2000;
 constexpr int32_t LIST_FILES_MAX_PAGES = 50000;
 
@@ -2118,13 +2116,10 @@ int32_t DiskManager::PrepareBurn(const std::string &volumeId, const std::string 
         return E_PARAMS_INVALID;
     }
 #ifdef EDM_ADAPTER_ENABLE
-    if (!EdmAdapter::GetInstance().IsEdmEnableOddBurn(result.diskId, callerUserId)) {
+    if (!EdmAdapter::GetInstance().IsEdmEnableOddBurn(result.diskId, callerUserId) ||
+        !EdmAdapter::GetInstance().IsOddAppAllowed(ODD_CONTROL_TYPE_BURN, callerUserId)) {
         LOGE("Burn EDM policy denied, diskId=%{public}s", result.diskId.c_str());
         return EDM_BURN_DENIED_MARK;
-    }
-    if (!EdmAdapter::GetInstance().IsOddAppAllowed(ODD_CONTROL_TYPE_BURN, callerUserId)) {
-        LOGE("Burn app policy denied, diskId=%{public}s", result.diskId.c_str());
-        return EDM_APP_DENIED_MARK;
     }
 #endif
     // Only mounted volumes need unmounting before burn; skip when already unmounted.
@@ -2147,7 +2142,7 @@ int32_t DiskManager::Burn(const std::string &volumeId, const std::string &burnOp
                     VolumeReportInfo().WithVolumeId(volumeId));
     BurnPrepareResult prepResult;
     int32_t prepErr = PrepareBurn(volumeId, burnOptions, callerUserId, prepResult);
-    if (prepErr == EDM_BURN_DENIED_MARK || prepErr == EDM_APP_DENIED_MARK) {
+    if (prepErr == EDM_BURN_DENIED_MARK) {
         BurnReportParams params{callerUserId, callerBundle, prepResult.fsType, "", {}, BURN_EDM_CONTROL_EVENT_ID};
         ReportBurnSecurityInfo(params);
         return dfx.Finish(E_NOT_SUPPORT);
