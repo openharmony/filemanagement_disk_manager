@@ -5270,6 +5270,43 @@ HWTEST_F(DiskManagerProviderTest, Erase_ValidVolumeAppWhitelistAllowed_001, Test
     EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockLastControlType(), ODD_CONTROL_TYPE_ERASE);
 }
 
+HWTEST_F(DiskManagerProviderTest, IsOddAppAllowed_NonHapCaller_001, TestSize.Level0)
+{
+    g_accessTokenType = 1;
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_TRUE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_BURN, 100));
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockCallCount(), 0);
+    EXPECT_EQ(OHOS::EDM::ApplicationInstanceHandle::MockCallCount(), 0);
+}
+
+HWTEST_F(DiskManagerProviderTest, IsOddAppAllowed_InvalidControlType_001, TestSize.Level0)
+{
+    g_accessTokenType = 0;
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_FALSE(adapter.IsOddAppAllowed(2, 100));
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockCallCount(), 0);
+}
+
+HWTEST_F(DiskManagerProviderTest, IsOddAppAllowed_EmptyBundle_001, TestSize.Level0)
+{
+    g_accessTokenType = 0;
+    g_hapBundleName.clear();
+    OHOS::EDM::ApplicationInstanceHandle::MockAppIdentifier() = "should-not-be-used";
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_TRUE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_ERASE, 100));
+    EXPECT_EQ(OHOS::EDM::ApplicationInstanceHandle::MockCallCount(), 0);
+    EXPECT_TRUE(OHOS::EDM::ApplicationManagerProxy::MockLastAppIdentifier().empty());
+}
+
+HWTEST_F(DiskManagerProviderTest, IsOddAppAllowed_ProxyUnavailable_001, TestSize.Level0)
+{
+    g_accessTokenType = 0;
+    OHOS::EDM::ApplicationManagerProxy::MockProxyAvailable() = false;
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_FALSE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_BURN, 100));
+    EXPECT_EQ(OHOS::EDM::ApplicationInstanceHandle::MockCallCount(), 1);
+}
+
 #endif
 
 } // namespace DiskManager
