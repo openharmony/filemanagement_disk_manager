@@ -38,22 +38,12 @@ public:
     {
         OHOS::system::g_mockGetParameterResult.clear();
         OHOS::system::g_mockSataOddBurnDisabledResult.clear();
-        g_accessTokenType = 1;
-        g_hapTokenInfoRet = 0;
-        g_hapBundleName = "com.ohos.valid";
-        ApplicationManagerProxy::Reset();
-        ApplicationInstanceHandle::Reset();
     }
     void TearDown() override
     {
         auto &dm = DiskManager::GetInstance();
         Mock::VerifyAndClearExpectations(&dm);
         Mock::AllowLeak(&dm);
-        g_accessTokenType = 1;
-        g_hapTokenInfoRet = 0;
-        g_hapBundleName = "com.ohos.valid";
-        ApplicationManagerProxy::Reset();
-        ApplicationInstanceHandle::Reset();
     }
 };
 
@@ -61,6 +51,28 @@ static void SetEnterpriseParameter()
 {
     OHOS::system::g_mockGetParameterResult = "true";
 }
+
+static void ResetOddAppMockState()
+{
+    g_accessTokenType = 1;
+    g_hapTokenInfoRet = 0;
+    g_hapBundleName = "com.ohos.valid";
+    ApplicationManagerProxy::Reset();
+    ApplicationInstanceHandle::Reset();
+}
+
+class ScopedOddAppMockState {
+public:
+    ScopedOddAppMockState()
+    {
+        ResetOddAppMockState();
+    }
+
+    ~ScopedOddAppMockState()
+    {
+        ResetOddAppMockState();
+    }
+};
 
 // --- IsEdmEnableOddBurn ---
 
@@ -176,6 +188,7 @@ HWTEST_F(EdmAdapterTest, IsEdmControlMountEnabled_FromEdmMountSkipIntercept_Retu
 
 HWTEST_F(EdmAdapterTest, IsOddAppAllowed_NonHapCaller_ReturnsTrue_001, TestSize.Level0)
 {
+    ScopedOddAppMockState mockGuard;
     g_accessTokenType = 1;
     auto &adapter = EdmAdapter::GetInstance();
     EXPECT_TRUE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_BURN, 100));
@@ -185,6 +198,7 @@ HWTEST_F(EdmAdapterTest, IsOddAppAllowed_NonHapCaller_ReturnsTrue_001, TestSize.
 
 HWTEST_F(EdmAdapterTest, IsOddAppAllowed_InvalidControlType_ReturnsFalse_001, TestSize.Level0)
 {
+    ScopedOddAppMockState mockGuard;
     g_accessTokenType = 0;
     auto &adapter = EdmAdapter::GetInstance();
     EXPECT_FALSE(adapter.IsOddAppAllowed(2, 100));
@@ -193,6 +207,7 @@ HWTEST_F(EdmAdapterTest, IsOddAppAllowed_InvalidControlType_ReturnsFalse_001, Te
 
 HWTEST_F(EdmAdapterTest, IsOddAppAllowed_ProxyUnavailable_ReturnsFalse_001, TestSize.Level0)
 {
+    ScopedOddAppMockState mockGuard;
     g_accessTokenType = 0;
     ApplicationManagerProxy::MockProxyAvailable() = false;
     auto &adapter = EdmAdapter::GetInstance();
@@ -202,6 +217,7 @@ HWTEST_F(EdmAdapterTest, IsOddAppAllowed_ProxyUnavailable_ReturnsFalse_001, Test
 
 HWTEST_F(EdmAdapterTest, IsOddAppAllowed_HapAllowed_ReturnsTrue_001, TestSize.Level0)
 {
+    ScopedOddAppMockState mockGuard;
     g_accessTokenType = 0;
     g_hapBundleName = "com.ohos.allowed";
     ApplicationInstanceHandle::MockAppIdentifier() = "app-allowed";
@@ -217,6 +233,7 @@ HWTEST_F(EdmAdapterTest, IsOddAppAllowed_HapAllowed_ReturnsTrue_001, TestSize.Le
 
 HWTEST_F(EdmAdapterTest, IsOddAppAllowed_HapDenied_ReturnsFalse_001, TestSize.Level0)
 {
+    ScopedOddAppMockState mockGuard;
     g_accessTokenType = 0;
     ApplicationManagerProxy::MockAllowed() = false;
     auto &adapter = EdmAdapter::GetInstance();
@@ -227,6 +244,7 @@ HWTEST_F(EdmAdapterTest, IsOddAppAllowed_HapDenied_ReturnsFalse_001, TestSize.Le
 
 HWTEST_F(EdmAdapterTest, IsOddAppAllowed_EmptyBundle_PassesEmptyIdentifier_001, TestSize.Level0)
 {
+    ScopedOddAppMockState mockGuard;
     g_accessTokenType = 0;
     g_hapBundleName.clear();
     ApplicationInstanceHandle::MockAppIdentifier() = "should-not-be-used";
@@ -239,6 +257,7 @@ HWTEST_F(EdmAdapterTest, IsOddAppAllowed_EmptyBundle_PassesEmptyIdentifier_001, 
 
 HWTEST_F(EdmAdapterTest, IsOddAppAllowed_WhitelistUpdated_NoCache_001, TestSize.Level0)
 {
+    ScopedOddAppMockState mockGuard;
     g_accessTokenType = 0;
     ApplicationManagerProxy::MockAllowed() = false;
     auto &adapter = EdmAdapter::GetInstance();
