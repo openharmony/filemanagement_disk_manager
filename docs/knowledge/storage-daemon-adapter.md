@@ -44,8 +44,6 @@
 | 264 | CreateDmLinear | device-mapper linear 设备 |
 | 269 | GetBurnFileList | 分页枚举刻录文件列表（burn 前收集） |
 
-注：259（VerifyBurnData）在枚举中预留，disk_manager 侧暂无 proxy 方法。
-
 **GetBlockInfoByType 载荷的 vendor 语义**：BlockInfo.vendor 为 daemon `ScanDevice::GetVendor` 的**原始值**——MMC/SD 设备是 manfid 十六进制原文（如 `"0x03"`，非厂商名），其余设备是 SCSI vendor 串。manfid→厂商名的转换在本仓 `uevent_bootstrap::ResolveVendorForDisplay` 完成（单仓转换策略：仅对外呈现时转换，见 `disk-volume-lifecycle.md` vendor 呈现节）。
 
 ## 框架层与工具层的时间边界

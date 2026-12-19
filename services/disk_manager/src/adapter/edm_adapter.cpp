@@ -120,7 +120,7 @@ bool EdmAdapter::IsEdmEnableOddBurn(const std::string &diskId, int32_t callerUse
          "vid=%{public}d pid=%{public}d serialNumber=%{public}s extraInfo=%{public}s",
          diskId.c_str(), vid, pid, GetAnonyString(sn).c_str(), disk.GetExtraInfo().c_str());
     if (!IsExternalOddBurnAllowed(callerUserId, pid, vid, sn)) {
-        LOGI("IsExternalOddBurnAllowed device in EDM whitelist, diskId=%{public}s", diskId.c_str());
+        LOGI("IsEdmEnableOddBurn device not in EDM whitelist, burn denied, diskId=%{public}s", diskId.c_str());
         return false;
     }
     LOGI("IsEdmEnableOddBurn EDM whitelist allowed, diskId=%{public}s", diskId.c_str());
