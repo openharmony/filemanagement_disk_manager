@@ -49,6 +49,29 @@ const std::string FEATURE_STR = "VolumeManager.";
 namespace {
 constexpr int32_t EXTERNAL_VOL_TYPE = static_cast<int32_t>(VolumeType::EXTERNAL);
 
+#ifdef PC_CAPABILITY_ENABLE
+NError MakeSysPathInvalidError()
+{
+    return NError([]() {
+        return std::make_tuple(static_cast<uint32_t>(E_PARAMS),
+                               std::string("Parameter error. The sysPath is invalid."));
+    });
+}
+
+NError HandleDiskHardwareQueryError(int32_t errNum)
+{
+    if (errNum == E_PARAMS_INVALID) {
+        LOGE("errorCode 401, errorMsg: Parameter error. The sysPath is invalid.");
+        return MakeSysPathInvalidError();
+    }
+    int32_t jsErr = Convert2JsErrNum(errNum);
+    if (jsErr == E_IPCSS) {
+        LOGE("errorCode 13600001, errorMsg: IPC error.");
+    }
+    return NError(jsErr);
+}
+#endif
+
 bool AppendWantLineUtf8(std::ostringstream &oss, const char *key, napi_env env, napi_value want)
 {
     bool has = false;
@@ -1418,24 +1441,36 @@ static NVal MakeLocalDiskJsArray(napi_env env, const std::vector<LocalDiskInfo> 
 napi_value GetLocalDiskInfos(napi_env env, napi_callback_info info)
 {
 #ifndef PC_CAPABILITY_ENABLE
-    LOGE("GetLocalDiskInfos: not supported on non-PC");
-    NError(E_DEVICENOTSUPPORT).ThrowErr(env);
+    LOGE("errorCode 801, errorMsg: Capability not supported. The current device is not a PC product.");
+    NError(E_DEVICENOTSUPPORT).ThrowErrWithMsg(env,
+        "Capability not supported. The current device is not a PC product.");
     return nullptr;
 #else
     if (!VerifyCallerPermission(PERMISSION_GET_STORAGE_VOLUME_INFO)) {
-        NError(E_PERMISSION).ThrowErr(env);
+        LOGE("errorCode 201, errorMsg: Permission verification failed. "
+             "The application does not have the permission required to call the API. "
+             "Required permission: %{public}s", PERMISSION_GET_STORAGE_VOLUME_INFO.c_str());
+        NError(E_PERMISSION).ThrowErrWithMsg(env,
+            "Permission verification failed. The application does not have the permission "
+            "required to call the API. Required permission: " + PERMISSION_GET_STORAGE_VOLUME_INFO);
         return nullptr;
     }
     NFuncArg funcArg(env, info);
     if (!funcArg.InitArgs((int)NARG_CNT::ZERO)) {
-        NError(E_PARAMS).ThrowErr(env);
+        LOGE("errorCode 401, errorMsg: Parameter error. The number of parameters does not meet the expectation.");
+        NError(E_PARAMS).ThrowErrWithMsg(env,
+            "Parameter error. The number of parameters does not meet the expectation.");
         return nullptr;
     }
     auto diskInfos = std::make_shared<std::vector<LocalDiskInfo>>();
     auto cbExec = [diskInfos]() -> NError {
         int32_t errNum = DiskManagerClient::GetInstance().GetLocalDiskInfos(*diskInfos);
         if (errNum != E_OK) {
-            return NError(Convert2JsErrNum(errNum));
+            int32_t jsErr = Convert2JsErrNum(errNum);
+            if (jsErr == E_IPCSS) {
+                LOGE("errorCode 13600001, errorMsg: IPC error.");
+            }
+            return NError(jsErr);
         }
         return NError(ERRNO_NOERR);
     };
@@ -1453,24 +1488,33 @@ napi_value GetLocalDiskInfos(napi_env env, napi_callback_info info)
 napi_value GetDiskPowerCycleCount(napi_env env, napi_callback_info info)
 {
 #ifndef PC_CAPABILITY_ENABLE
-    LOGE("GetDiskPowerCycleCount: not supported on non-PC");
-    NError(E_DEVICENOTSUPPORT).ThrowErr(env);
+    LOGE("errorCode 801, errorMsg: Capability not supported. The current device is not a PC product.");
+    NError(E_DEVICENOTSUPPORT).ThrowErrWithMsg(env,
+        "Capability not supported. The current device is not a PC product.");
     return nullptr;
 #else
     if (!VerifyCallerPermission(PERMISSION_ENTERPRISE_MANAGE_DISK)) {
-        NError(E_PERMISSION).ThrowErr(env);
+        LOGE("errorCode 201, errorMsg: Permission verification failed. "
+             "The application does not have the permission required to call the API. "
+             "Required permission: %{public}s", PERMISSION_ENTERPRISE_MANAGE_DISK.c_str());
+        NError(E_PERMISSION).ThrowErrWithMsg(env,
+            "Permission verification failed. The application does not have the permission "
+            "required to call the API. Required permission: " + PERMISSION_ENTERPRISE_MANAGE_DISK);
         return nullptr;
     }
     NFuncArg funcArg(env, info);
     if (!funcArg.InitArgs((int)NARG_CNT::ONE)) {
-        NError(E_PARAMS).ThrowErr(env);
+        LOGE("errorCode 401, errorMsg: Parameter error. The number of parameters does not meet the expectation.");
+        NError(E_PARAMS).ThrowErrWithMsg(env,
+            "Parameter error. The number of parameters does not meet the expectation.");
         return nullptr;
     }
     bool succ = false;
     std::unique_ptr<char[]> sysPathBuf;
     std::tie(succ, sysPathBuf, std::ignore) = NVal(env, funcArg[(int)NARG_POS::FIRST]).ToUTF8String();
     if (!succ) {
-        NError(E_PARAMS).ThrowErr(env);
+        LOGE("errorCode 401, errorMsg: Parameter error. The parameter type is incorrect.");
+        NError(E_PARAMS).ThrowErrWithMsg(env, "Parameter error. The parameter type is incorrect.");
         return nullptr;
     }
     auto sysPath = std::make_shared<std::string>(sysPathBuf.get());
@@ -1478,7 +1522,7 @@ napi_value GetDiskPowerCycleCount(napi_env env, napi_callback_info info)
     auto cbExec = [sysPath, result]() -> NError {
         int32_t errNum = DiskManagerClient::GetInstance().GetDiskPowerCycleCount(*sysPath, *result);
         if (errNum != E_OK) {
-            return NError(Convert2JsErrNum(errNum));
+            return HandleDiskHardwareQueryError(errNum);
         }
         return NError(ERRNO_NOERR);
     };
@@ -1496,24 +1540,33 @@ napi_value GetDiskPowerCycleCount(napi_env env, napi_callback_info info)
 napi_value GetDiskPowerOnHours(napi_env env, napi_callback_info info)
 {
 #ifndef PC_CAPABILITY_ENABLE
-    LOGE("GetDiskPowerOnHours: not supported on non-PC");
-    NError(E_DEVICENOTSUPPORT).ThrowErr(env);
+    LOGE("errorCode 801, errorMsg: Capability not supported. The current device is not a PC product.");
+    NError(E_DEVICENOTSUPPORT).ThrowErrWithMsg(env,
+        "Capability not supported. The current device is not a PC product.");
     return nullptr;
 #else
     if (!VerifyCallerPermission(PERMISSION_ENTERPRISE_MANAGE_DISK)) {
-        NError(E_PERMISSION).ThrowErr(env);
+        LOGE("errorCode 201, errorMsg: Permission verification failed. "
+             "The application does not have the permission required to call the API. "
+             "Required permission: %{public}s", PERMISSION_ENTERPRISE_MANAGE_DISK.c_str());
+        NError(E_PERMISSION).ThrowErrWithMsg(env,
+            "Permission verification failed. The application does not have the permission "
+            "required to call the API. Required permission: " + PERMISSION_ENTERPRISE_MANAGE_DISK);
         return nullptr;
     }
     NFuncArg funcArg(env, info);
     if (!funcArg.InitArgs((int)NARG_CNT::ONE)) {
-        NError(E_PARAMS).ThrowErr(env);
+        LOGE("errorCode 401, errorMsg: Parameter error. The number of parameters does not meet the expectation.");
+        NError(E_PARAMS).ThrowErrWithMsg(env,
+            "Parameter error. The number of parameters does not meet the expectation.");
         return nullptr;
     }
     bool succ = false;
     std::unique_ptr<char[]> sysPathBuf;
     std::tie(succ, sysPathBuf, std::ignore) = NVal(env, funcArg[(int)NARG_POS::FIRST]).ToUTF8String();
     if (!succ) {
-        NError(E_PARAMS).ThrowErr(env);
+        LOGE("errorCode 401, errorMsg: Parameter error. The parameter type is incorrect.");
+        NError(E_PARAMS).ThrowErrWithMsg(env, "Parameter error. The parameter type is incorrect.");
         return nullptr;
     }
     auto sysPath = std::make_shared<std::string>(sysPathBuf.get());
@@ -1521,7 +1574,7 @@ napi_value GetDiskPowerOnHours(napi_env env, napi_callback_info info)
     auto cbExec = [sysPath, result]() -> NError {
         int32_t errNum = DiskManagerClient::GetInstance().GetDiskPowerOnHours(*sysPath, *result);
         if (errNum != E_OK) {
-            return NError(Convert2JsErrNum(errNum));
+            return HandleDiskHardwareQueryError(errNum);
         }
         return NError(ERRNO_NOERR);
     };

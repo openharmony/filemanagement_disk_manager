@@ -1042,12 +1042,12 @@ int32_t DiskManagerProvider::GetDiskPowerCycleCount(const std::string &sysPath, 
     }
     if (sysPath.empty() || sysPath.find("/sys/block/") != 0) {
         LOGE("GetDiskPowerCycleCount: invalid sysPath");
-        return E_DISK_PHY_INFO_UNKNOWN;
+        return E_PARAMS_INVALID;
     }
     std::string devName = sysPath.substr(strlen("/sys/block/"));
     if (devName.empty() || devName.find('/') != std::string::npos || devName.find("..") != std::string::npos) {
         LOGE("GetDiskPowerCycleCount: invalid devName");
-        return E_DISK_PHY_INFO_UNKNOWN;
+        return E_PARAMS_INVALID;
     }
     uint64_t count = 0;
     int32_t err = StorageDaemonAdapter::GetInstance().GetDiskPowerCycleCount(devName, count);
@@ -1073,12 +1073,12 @@ int32_t DiskManagerProvider::GetDiskPowerOnHours(const std::string &sysPath, int
     }
     if (sysPath.empty() || sysPath.find("/sys/block/") != 0) {
         LOGE("GetDiskPowerOnHours: invalid sysPath");
-        return E_DISK_PHY_INFO_UNKNOWN;
+        return E_PARAMS_INVALID;
     }
     std::string devName = sysPath.substr(strlen("/sys/block/"));
     if (devName.empty() || devName.find('/') != std::string::npos || devName.find("..") != std::string::npos) {
         LOGE("GetDiskPowerOnHours: invalid devName");
-        return E_DISK_PHY_INFO_UNKNOWN;
+        return E_PARAMS_INVALID;
     }
     uint64_t hours = 0;
     int32_t err = StorageDaemonAdapter::GetInstance().GetDiskPowerOnHours(devName, hours);
