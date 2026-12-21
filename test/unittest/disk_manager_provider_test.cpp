@@ -17,6 +17,11 @@
 #include <gtest/gtest.h>
 
 #include "ipc/disk_manager_provider.h"
+#ifdef EDM_ADAPTER_ENABLE
+#include "adapter/edm_adapter.h"
+#include "application_instance.h"
+#include "application_manager_proxy.h"
+#endif
 #include "disk_manager.h"
 #include "disk_manager_errno.h"
 #include "disk_manager_napi_errno.h"
@@ -38,11 +43,7 @@
 #include "authorization_client.h"
 #include "authorization_common.h"
 #include "account_error_no.h"
-
-extern int32_t g_accessTokenType;
-extern bool g_isSystemApp;
-extern int32_t g_permissionGranted;
-extern std::string g_nativeProcessName;
+#include "accesstoken_kit.h"
 
 constexpr int32_t MOCK_PERMISSION_GRANTED = 0;
 constexpr int32_t MOCK_PERMISSION_DENIED = -1;
@@ -64,6 +65,68 @@ Disk MakeUsbDisk(const std::string &diskId = "disk-8-1")
 {
     return Disk(diskId, SIZE, "/dev/block/" + diskId, USB_FLAG);
 }
+
+#ifdef EDM_ADAPTER_ENABLE
+constexpr const char *EDM_TEST_BURN_OPTIONS =
+    "diskName=testdisk\nburnPath=/data/test.iso\nisIsoImage=true\nburnSpeed=8\nfsType=udf";
+
+Disk MakeCdDisk(const std::string &diskId = "disk-9-1")
+{
+    return Disk(diskId, SIZE, "/dev/block/" + diskId, CD_FLAG);
+}
+
+VolumeExternal MakeUdfVolume(const std::string &volId = "vol-9-1",
+                             const std::string &diskId = "disk-9-1",
+                             const std::string &fsUuid = "uuid-udf-1")
+{
+    VolumeCore core(volId, EXTERNAL, diskId, UNMOUNTED);
+    VolumeExternal v(core);
+    v.SetFlags(CD_FLAG);
+    v.SetFsType(static_cast<int32_t>(UDF));
+    v.SetFsUuid(fsUuid);
+    v.SetPath("/mnt/data/external/" + fsUuid);
+    v.SetExtraInfo(R"({"ODD_INFO":{"DISC_TYPE":"DVD+RW"}})");
+    return v;
+}
+
+void ResetEdmWhitelistMocks()
+{
+    OHOS::EDM::ApplicationManagerProxy::Reset();
+    OHOS::EDM::ApplicationInstanceHandle::Reset();
+    OHOS::system::g_mockGetParameterResult.clear();
+    OHOS::system::g_mockSataOddBurnDisabledResult.clear();
+    g_accessTokenType = 1;
+    g_isSystemApp = true;
+    g_permissionGranted = MOCK_PERMISSION_GRANTED;
+    g_hapTokenInfoRet = 0;
+    g_nativeTokenInfoRet = 0;
+    g_hapBundleName = "com.ohos.valid";
+    g_nativeProcessName = "foundation";
+}
+
+class ScopedEdmWhitelistMocks {
+public:
+    ScopedEdmWhitelistMocks()
+    {
+        ResetEdmWhitelistMocks();
+    }
+
+    ~ScopedEdmWhitelistMocks()
+    {
+        ResetEdmWhitelistMocks();
+    }
+};
+
+void SetHapCallerForEdmWhitelist()
+{
+    g_accessTokenType = 0;
+    g_hapTokenInfoRet = 0;
+    g_isSystemApp = true;
+    g_permissionGranted = MOCK_PERMISSION_GRANTED;
+    g_hapBundleName = "com.ohos.oddedm";
+    OHOS::EDM::ApplicationInstanceHandle::MockAppIdentifier() = "app-oddedm";
+}
+#endif
 
 Disk MakeDataDisk(const std::string &diskId = "disk-data-1")
 {
@@ -5084,6 +5147,134 @@ HWTEST_F(DiskManagerProviderTest, FormatDmDevice_NotSupport_001, TestSize.Level0
     EXPECT_EQ(provider.FormatDmDevice("disk-1-1", "/dev/block/dm-0", "ext4"), E_NOT_SUPPORT);
 }
 #endif // PC_MANAGER
+
+#ifdef EDM_ADAPTER_ENABLE
+HWTEST_F(DiskManagerProviderTest, Burn_AppWhitelistDenied_001, TestSize.Level0)
+{
+    ScopedEdmWhitelistMocks mockGuard;
+    SetHapCallerForEdmWhitelist();
+    OHOS::EDM::ApplicationManagerProxy::MockAllowed() = false;
+
+    auto &dm = DiskManager::GetInstance();
+    ASSERT_EQ(dm.OnDiskCreated(MakeCdDisk("disk-7-901")), E_OK);
+    ASSERT_EQ(dm.OnVolumeCreated(MakeUdfVolume("vol-7-901", "disk-7-901", "uuid-edm-burn-deny")), E_OK);
+
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Burn(_, _, _)).Times(0);
+    EXPECT_EQ(dm.Burn("vol-7-901", EDM_TEST_BURN_OPTIONS, "com.ohos.oddedm", 0), E_NOT_SUPPORT);
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockLastControlType(), ODD_CONTROL_TYPE_BURN);
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockLastAppIdentifier(), "app-oddedm");
+}
+
+HWTEST_F(DiskManagerProviderTest, Burn_AppWhitelistAllowed_001, TestSize.Level0)
+{
+    ScopedEdmWhitelistMocks mockGuard;
+    SetHapCallerForEdmWhitelist();
+
+    auto &dm = DiskManager::GetInstance();
+    ASSERT_EQ(dm.OnDiskCreated(MakeCdDisk("disk-7-902")), E_OK);
+    ASSERT_EQ(dm.OnVolumeCreated(MakeUdfVolume("vol-7-902", "disk-7-902", "uuid-edm-burn-allow")), E_OK);
+
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Burn(_, _, _)).WillOnce(Return(ERR_OK));
+    EXPECT_EQ(dm.Burn("vol-7-902", EDM_TEST_BURN_OPTIONS, "com.ohos.oddedm", 0), E_OK);
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockLastControlType(), ODD_CONTROL_TYPE_BURN);
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockCallCount(), 1);
+}
+
+HWTEST_F(DiskManagerProviderTest, Erase_AppWhitelistDenied_001, TestSize.Level0)
+{
+    ScopedEdmWhitelistMocks mockGuard;
+    SetHapCallerForEdmWhitelist();
+    OHOS::EDM::ApplicationManagerProxy::MockAllowed() = false;
+
+    auto &dm = DiskManager::GetInstance();
+    ASSERT_EQ(dm.OnDiskCreated(MakeCdDisk("disk-7-903")), E_OK);
+    ASSERT_EQ(dm.OnVolumeCreated(MakeUdfVolume("vol-7-903", "disk-7-903", "uuid-edm-erase-deny")), E_OK);
+
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Erase(_)).Times(0);
+    EXPECT_EQ(dm.Erase("vol-7-903"), E_NOT_SUPPORT);
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockLastControlType(), ODD_CONTROL_TYPE_ERASE);
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockLastAppIdentifier(), "app-oddedm");
+}
+
+HWTEST_F(DiskManagerProviderTest, Erase_AppWhitelistAllowed_001, TestSize.Level0)
+{
+    ScopedEdmWhitelistMocks mockGuard;
+    SetHapCallerForEdmWhitelist();
+
+    auto &dm = DiskManager::GetInstance();
+    ASSERT_EQ(dm.OnDiskCreated(MakeCdDisk("disk-7-904")), E_OK);
+    ASSERT_EQ(dm.OnVolumeCreated(MakeUdfVolume("vol-7-904", "disk-7-904", "uuid-edm-erase-allow")), E_OK);
+
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Erase(_)).WillOnce(Return(ERR_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Eject(_)).WillOnce(Return(ERR_OK));
+    EXPECT_EQ(dm.Erase("vol-7-904"), E_OK);
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockLastControlType(), ODD_CONTROL_TYPE_ERASE);
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockCallCount(), 1);
+}
+
+HWTEST_F(DiskManagerProviderTest, Burn_EdmDeviceDenyShortCircuit_001, TestSize.Level0)
+{
+    ScopedEdmWhitelistMocks mockGuard;
+    SetHapCallerForEdmWhitelist();
+    OHOS::system::g_mockGetParameterResult = "true";
+    OHOS::system::g_mockSataOddBurnDisabledResult = "true";
+
+    auto &dm = DiskManager::GetInstance();
+    ASSERT_EQ(dm.OnDiskCreated(MakeCdDisk("disk-7-905")), E_OK);
+    ASSERT_EQ(dm.OnVolumeCreated(MakeUdfVolume("vol-7-905", "disk-7-905", "uuid-edm-device-deny")), E_OK);
+
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Burn(_, _, _)).Times(0);
+    EXPECT_EQ(dm.Burn("vol-7-905", EDM_TEST_BURN_OPTIONS, "com.ohos.oddedm", 0), E_NOT_SUPPORT);
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockCallCount(), 0);
+}
+
+HWTEST_F(DiskManagerProviderTest, IsOddAppAllowed_NonHapCaller_001, TestSize.Level0)
+{
+    ScopedEdmWhitelistMocks mockGuard;
+    g_accessTokenType = 1;
+
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_TRUE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_BURN, 100));
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockCallCount(), 0);
+    EXPECT_EQ(OHOS::EDM::ApplicationInstanceHandle::MockCallCount(), 0);
+}
+
+HWTEST_F(DiskManagerProviderTest, IsOddAppAllowed_InvalidControlType_001, TestSize.Level0)
+{
+    ScopedEdmWhitelistMocks mockGuard;
+    g_accessTokenType = 0;
+
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_FALSE(adapter.IsOddAppAllowed(2, 100));
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockCallCount(), 0);
+}
+
+HWTEST_F(DiskManagerProviderTest, IsOddAppAllowed_EmptyBundle_001, TestSize.Level0)
+{
+    ScopedEdmWhitelistMocks mockGuard;
+    SetHapCallerForEdmWhitelist();
+    g_hapBundleName.clear();
+
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_TRUE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_ERASE, 100));
+    EXPECT_EQ(OHOS::EDM::ApplicationInstanceHandle::MockCallCount(), 0);
+    EXPECT_TRUE(OHOS::EDM::ApplicationManagerProxy::MockLastAppIdentifier().empty());
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockCallCount(), 1);
+}
+
+HWTEST_F(DiskManagerProviderTest, IsOddAppAllowed_ProxyUnavailable_001, TestSize.Level0)
+{
+    ScopedEdmWhitelistMocks mockGuard;
+    SetHapCallerForEdmWhitelist();
+    OHOS::EDM::ApplicationManagerProxy::MockProxyAvailable() = false;
+
+    auto &adapter = EdmAdapter::GetInstance();
+    EXPECT_FALSE(adapter.IsOddAppAllowed(ODD_CONTROL_TYPE_BURN, 100));
+    EXPECT_EQ(OHOS::EDM::ApplicationInstanceHandle::MockCallCount(), 1);
+    EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockCallCount(), 0);
+}
+
+#endif
 
 } // namespace DiskManager
 } // namespace OHOS

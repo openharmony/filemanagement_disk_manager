@@ -20,6 +20,14 @@
 #include <string>
 #include <vector>
 
+extern int32_t g_accessTokenType;
+extern bool g_isSystemApp;
+extern int32_t g_permissionGranted;
+extern int32_t g_nativeTokenInfoRet;
+extern int32_t g_hapTokenInfoRet;
+extern std::string g_nativeProcessName;
+extern std::string g_hapBundleName;
+
 namespace OHOS {
 namespace Security {
 namespace AccessToken {

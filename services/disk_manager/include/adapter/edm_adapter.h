@@ -26,11 +26,17 @@
 namespace OHOS {
 namespace DiskManager {
 
+constexpr int32_t ODD_CONTROL_TYPE_BURN = 0;
+constexpr int32_t ODD_CONTROL_TYPE_ERASE = 1;
+
 class EdmAdapter : public NoCopyable {
 public:
     static EdmAdapter &GetInstance();
 
     bool IsEdmEnableOddBurn(const std::string &diskId, int32_t callerUserId);
+
+    /** 查询应用级 ODD 白名单，callerUserId 由调用方显式传入。 */
+    bool IsOddAppAllowed(int32_t controlType, int32_t callerUserId);
 
     /**
      * 判断 EDM 是否拦截本次挂载。返回 true 表示应拦截（跳过挂载）。

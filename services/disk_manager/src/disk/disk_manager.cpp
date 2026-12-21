@@ -36,6 +36,7 @@
 #include "disk_manager_hilog.h"
 #include "disk_manager_napi_errno.h"
 #include "disk_manager_utils.h"
+#include "ipc_caller_auth.h"
 #include "notification/common_event_publisher.h"
 
 #include <nlohmann/json.hpp>
@@ -1940,6 +1941,13 @@ int32_t DiskManager::Erase(const std::string &volumeId)
         LOGE("Erase only support odd fsType, fsType is %{public}s", fsType.c_str());
         return dfx.Finish(E_NOT_SUPPORT);
     }
+#ifdef EDM_ADAPTER_ENABLE
+    if (!EdmAdapter::GetInstance().IsOddAppAllowed(ODD_CONTROL_TYPE_ERASE,
+                                                   IpcCallerAuth::GetCallingUserId())) {
+        LOGE("Erase app policy denied, volumeId=%{public}s", volumeId.c_str());
+        return dfx.Finish(E_NOT_SUPPORT);
+    }
+#endif
     int32_t err = StorageDaemonAdapter::GetInstance().Erase("/dev/block/" + blockVolId);
     if (err != ERR_OK) {
         LOGE("Erase vol %{public}s err=%{public}d", blockVolId.c_str(), E_ERASE_FAILED);
@@ -2108,7 +2116,8 @@ int32_t DiskManager::PrepareBurn(const std::string &volumeId, const std::string 
         return E_PARAMS_INVALID;
     }
 #ifdef EDM_ADAPTER_ENABLE
-    if (!EdmAdapter::GetInstance().IsEdmEnableOddBurn(result.diskId, callerUserId)) {
+    if (!EdmAdapter::GetInstance().IsEdmEnableOddBurn(result.diskId, callerUserId) ||
+        !EdmAdapter::GetInstance().IsOddAppAllowed(ODD_CONTROL_TYPE_BURN, callerUserId)) {
         LOGE("Burn EDM policy denied, diskId=%{public}s", result.diskId.c_str());
         return EDM_BURN_DENIED_MARK;
     }
