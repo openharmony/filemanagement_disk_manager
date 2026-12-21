@@ -26,6 +26,7 @@
 #include "disk_manager_errno.h"
 #include "disk_manager_mock.h"
 #include "mock_parameters.h"
+#include "usb_manager_proxy.h"
 
 using namespace OHOS::DiskManager;
 using namespace OHOS::EDM;
@@ -38,6 +39,9 @@ public:
     {
         OHOS::system::g_mockGetParameterResult.clear();
         OHOS::system::g_mockSataOddBurnDisabledResult.clear();
+        // Complete call_once first, then clear the proxy so tests do not depend on device EDM policy.
+        (void)OHOS::EDM::UsbManagerProxy::GetUsbManagerProxy();
+        OHOS::EDM::UsbManagerProxy::instance_.reset();
     }
     void TearDown() override
     {
