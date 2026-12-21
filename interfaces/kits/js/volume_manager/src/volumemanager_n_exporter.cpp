@@ -1493,13 +1493,13 @@ napi_value GetDiskPowerCycleCount(napi_env env, napi_callback_info info)
         "Capability not supported. The current device is not a PC product.");
     return nullptr;
 #else
-    if (!VerifyCallerPermission(PERMISSION_ENTERPRISE_MANAGE_DISK)) {
+    if (!VerifyCallerPermission(PERMISSION_ACCESS_DISK_PHY_INFO)) {
         LOGE("errorCode 201, errorMsg: Permission verification failed. "
              "The application does not have the permission required to call the API. "
-             "Required permission: %{public}s", PERMISSION_ENTERPRISE_MANAGE_DISK.c_str());
+             "Required permission: %{public}s", PERMISSION_ACCESS_DISK_PHY_INFO.c_str());
         NError(E_PERMISSION).ThrowErrWithMsg(env,
             "Permission verification failed. The application does not have the permission "
-            "required to call the API. Required permission: " + PERMISSION_ENTERPRISE_MANAGE_DISK);
+            "required to call the API. Required permission: " + PERMISSION_ACCESS_DISK_PHY_INFO);
         return nullptr;
     }
     NFuncArg funcArg(env, info);
@@ -1545,13 +1545,13 @@ napi_value GetDiskPowerOnHours(napi_env env, napi_callback_info info)
         "Capability not supported. The current device is not a PC product.");
     return nullptr;
 #else
-    if (!VerifyCallerPermission(PERMISSION_ENTERPRISE_MANAGE_DISK)) {
+    if (!VerifyCallerPermission(PERMISSION_ACCESS_DISK_PHY_INFO)) {
         LOGE("errorCode 201, errorMsg: Permission verification failed. "
              "The application does not have the permission required to call the API. "
-             "Required permission: %{public}s", PERMISSION_ENTERPRISE_MANAGE_DISK.c_str());
+             "Required permission: %{public}s", PERMISSION_ACCESS_DISK_PHY_INFO.c_str());
         NError(E_PERMISSION).ThrowErrWithMsg(env,
             "Permission verification failed. The application does not have the permission "
-            "required to call the API. Required permission: " + PERMISSION_ENTERPRISE_MANAGE_DISK);
+            "required to call the API. Required permission: " + PERMISSION_ACCESS_DISK_PHY_INFO);
         return nullptr;
     }
     NFuncArg funcArg(env, info);

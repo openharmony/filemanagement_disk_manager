@@ -649,7 +649,7 @@ int32_t GetDiskPowerCycleCountSync(taihe::string_view sysPath)
     return 0;
 #else
     if (!OHOS::DiskManager::VerifyCallerPermission(
-        OHOS::DiskManager::PERMISSION_ENTERPRISE_MANAGE_DISK)) {
+        OHOS::DiskManager::PERMISSION_ACCESS_DISK_PHY_INFO)) {
         OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_PERMISSION);
         return 0;
     }
@@ -672,7 +672,7 @@ int32_t GetDiskPowerOnHoursSync(taihe::string_view sysPath)
     return 0;
 #else
     if (!OHOS::DiskManager::VerifyCallerPermission(
-        OHOS::DiskManager::PERMISSION_ENTERPRISE_MANAGE_DISK)) {
+        OHOS::DiskManager::PERMISSION_ACCESS_DISK_PHY_INFO)) {
         OHOS::StorageTaiheError::SetStorageTaiheError(OHOS::E_PERMISSION);
         return 0;
     }

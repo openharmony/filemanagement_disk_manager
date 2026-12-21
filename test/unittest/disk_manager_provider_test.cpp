@@ -4639,7 +4639,7 @@ HWTEST_F(DiskManagerProviderTest, GetLocalDiskInfos_NotSupport_001, TestSize.Lev
 
 /**
  * @tc.name: GetDiskPowerCycleCount_PermissionDenied_001
- * @tc.desc: GetDiskPowerCycleCount returns E_PERMISSION_DENIED without ENTERPRISE_MANAGE_DISK on PC.
+ * @tc.desc: GetDiskPowerCycleCount returns E_PERMISSION_DENIED without ACCESS_DISK_PHY_INFO on PC.
  * @tc.type: FUNC
  * @tc.require: NA
  */
@@ -4680,7 +4680,7 @@ HWTEST_F(DiskManagerProviderTest, GetDiskPowerCycleCount_NotSupport_001, TestSiz
 
 /**
  * @tc.name: GetDiskPowerOnHours_PermissionDenied_001
- * @tc.desc: GetDiskPowerOnHours returns E_PERMISSION_DENIED without ENTERPRISE_MANAGE_DISK on PC.
+ * @tc.desc: GetDiskPowerOnHours returns E_PERMISSION_DENIED without ACCESS_DISK_PHY_INFO on PC.
  * @tc.type: FUNC
  * @tc.require: NA
  */
