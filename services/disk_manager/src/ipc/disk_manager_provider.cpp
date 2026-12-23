@@ -1036,7 +1036,7 @@ int32_t DiskManagerProvider::GetDiskPowerCycleCount(const std::string &sysPath, 
 {
 #ifdef PC_CAPABILITY_ENABLE
     LOGI("GetDiskPowerCycleCount sysPath=%{public}s", GetAnonyString(sysPath).c_str());
-    if (!IpcCallerAuth::VerifyCallerPermission(PERMISSION_ENTERPRISE_MANAGE_DISK)) {
+    if (!IpcCallerAuth::VerifyCallerPermission(PERMISSION_ACCESS_DISK_PHY_INFO)) {
         LOGE("GetDiskPowerCycleCount: permission denied");
         return E_PERMISSION_DENIED;
     }
@@ -1067,7 +1067,7 @@ int32_t DiskManagerProvider::GetDiskPowerOnHours(const std::string &sysPath, int
 {
 #ifdef PC_CAPABILITY_ENABLE
     LOGI("GetDiskPowerOnHours sysPath=%{public}s", GetAnonyString(sysPath).c_str());
-    if (!IpcCallerAuth::VerifyCallerPermission(PERMISSION_ENTERPRISE_MANAGE_DISK)) {
+    if (!IpcCallerAuth::VerifyCallerPermission(PERMISSION_ACCESS_DISK_PHY_INFO)) {
         LOGE("GetDiskPowerOnHours: permission denied");
         return E_PERMISSION_DENIED;
     }
