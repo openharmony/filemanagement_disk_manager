@@ -82,6 +82,7 @@ public:
     ErrCode GetDiskPowerOnHours(const std::string &devName, uint64_t &powerOnHours) override;
 
 private:
+    int32_t SendRequestToDaemon(uint32_t code, MessageParcel &data, MessageParcel &reply, MessageOption &option);
     static inline BrokerDelegator<StorageDaemonProxy> delegator_;
 };
 

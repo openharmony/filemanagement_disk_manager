@@ -3308,5 +3308,71 @@ HWTEST_F(StorageDaemonProxyTest, GetDiskPowerOnHours_Success_006, TestSize.Level
     EXPECT_EQ(hours, 999ULL);
 }
 
+/**
+ * @tc.name: SendRequestToDaemon_RemoteNull_001
+ * @tc.desc: SendRequestToDaemon: Remote() returns nullptr, returns ERR_TRANSACTION_FAILED.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageDaemonProxyTest, SendRequestToDaemon_RemoteNull_001, TestSize.Level0)
+{
+    sptr<IRemoteObject> nullRemote;
+    auto nullProxy = std::make_unique<StorageDaemon::StorageDaemonProxy>(nullRemote);
+
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(true));
+
+    int32_t ret = nullProxy->Erase("/dev/block/sda");
+    EXPECT_EQ(ret, ERR_TRANSACTION_FAILED);
+}
+
+/**
+ * @tc.name: SendRequestToDaemon_SendRequestFail_002
+ * @tc.desc: SendRequestToDaemon: remote is valid, SendRequest returns non-ERR_OK, error is propagated.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageDaemonProxyTest, SendRequestToDaemon_SendRequestFail_002, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(true));
+    EXPECT_CALL(*remote_, SendRequest(_, _, _, _)).WillOnce(Return(IPC_FAILED));
+
+    int32_t ret = proxy_->Erase("/dev/block/sda");
+    EXPECT_EQ(ret, IPC_FAILED);
+}
+
+/**
+ * @tc.name: SendRequestToDaemon_SendRequestSuccess_003
+ * @tc.desc: SendRequestToDaemon: remote is valid, SendRequest returns ERR_OK, reply result is ERR_OK.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageDaemonProxyTest, SendRequestToDaemon_SendRequestSuccess_003, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(true));
+    EXPECT_CALL(*remote_, SendRequest(_, _, _, _)).WillOnce(Return(ERR_OK));
+    EXPECT_CALL(*messageParcelMock_, ReadInt32()).WillOnce(Return(ERR_OK));
+
+    int32_t ret = proxy_->Erase("/dev/block/sda");
+    EXPECT_EQ(ret, ERR_OK);
+}
+
+/**
+ * @tc.name: SendRequestToDaemon_ForwardIpcCode_004
+ * @tc.desc: SendRequestToDaemon: verifies the IPC code is forwarded to remote->SendRequest correctly.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageDaemonProxyTest, SendRequestToDaemon_ForwardIpcCode_004, TestSize.Level0)
+{
+    EXPECT_CALL(*messageParcelMock_, WriteInterfaceToken(_)).WillOnce(Return(true));
+    EXPECT_CALL(*messageParcelMock_, WriteString16(_)).WillOnce(Return(true));
+    EXPECT_CALL(*remote_,
+        SendRequest(static_cast<uint32_t>(StorageDaemon::IStorageDaemonIpcCode::ADDON_ERASE), _, _, _))
+        .WillOnce(Return(ERR_OK));
+    EXPECT_CALL(*messageParcelMock_, ReadInt32()).WillOnce(Return(ERR_OK));
+
+    int32_t ret = proxy_->Erase("/dev/block/sda");
+    EXPECT_EQ(ret, ERR_OK);
+}
+
 } // namespace DiskManager
 } // namespace OHOS

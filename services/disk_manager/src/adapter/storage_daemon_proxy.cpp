@@ -26,6 +26,17 @@ namespace StorageDaemon {
 constexpr int32_t MAX_FILE_LIST_COUNT = 3000;
 StorageDaemonProxy::StorageDaemonProxy(const sptr<IRemoteObject> &impl) : IRemoteProxy<IStorageDaemon>(impl) {}
 
+int32_t StorageDaemonProxy::SendRequestToDaemon(uint32_t code, MessageParcel &data, MessageParcel &reply,
+                                                MessageOption &option)
+{
+    auto remote = Remote();
+    if (remote == nullptr) {
+        LOGE("StorageDaemonProxy: remote is null, code=%{public}u", code);
+        return ERR_TRANSACTION_FAILED;
+    }
+    return remote->SendRequest(code, data, reply, option);
+}
+
 ErrCode StorageDaemonProxy::QueryUsbIsInUse(const std::string &diskPath, bool &isInUse)
 {
     MessageParcel data;
@@ -41,8 +52,8 @@ ErrCode StorageDaemonProxy::QueryUsbIsInUse(const std::string &diskPath, bool &i
         return ERR_INVALID_DATA;
     }
 
-    int32_t ret = Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::COMMAND_QUERY_USB_IS_IN_USE), data,
-                                        reply, option);
+    int32_t ret = SendRequestToDaemon(
+        static_cast<uint32_t>(IStorageDaemonIpcCode::COMMAND_QUERY_USB_IS_IN_USE), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -72,7 +83,7 @@ ErrCode StorageDaemonProxy::CreateBlockDeviceNode(const std::string &devPath,
         LOGE("CreateBlockDeviceNode: write params failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(
+    int32_t ret = SendRequestToDaemon(
         static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_CREATE_BLOCK_DEVICE_NODE), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
@@ -93,7 +104,7 @@ ErrCode StorageDaemonProxy::DestroyBlockDeviceNode(const std::string &devPath)
         LOGE("DestroyBlockDeviceNode: write devPath failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(
+    int32_t ret = SendRequestToDaemon(
         static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_DESTROY_BLOCK_DEVICE_NODE), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
@@ -116,7 +127,7 @@ ErrCode StorageDaemonProxy::ReadPartitionTable(const std::string &devPath, std::
         LOGE("ReadPartitionTable: write devPath failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(
+    int32_t ret = SendRequestToDaemon(
         static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_READ_PARTITION_TABLE), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
@@ -129,7 +140,6 @@ ErrCode StorageDaemonProxy::ReadPartitionTable(const std::string &devPath, std::
     maxVolume = reply.ReadInt32();
     return res;
 }
-
 
 ErrCode StorageDaemonProxy::QueryCDStatus(const std::string &devPath, int32_t &status)
 {
@@ -146,7 +156,7 @@ ErrCode StorageDaemonProxy::QueryCDStatus(const std::string &devPath, int32_t &s
         return ERR_INVALID_DATA;
     }
     int32_t ret =
-        Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_CD_STATUS), data, reply, option);
+        SendRequestToDaemon(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_CD_STATUS), data, reply, option);
     if (ret != ERR_NONE) {
         return ret;
     }
@@ -178,7 +188,7 @@ ErrCode StorageDaemonProxy::Mount(const std::string &devPath,
         return ERR_INVALID_DATA;
     }
     int32_t ret =
-        Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_MOUNT), data, reply, option);
+        SendRequestToDaemon(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_MOUNT), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -200,7 +210,7 @@ ErrCode StorageDaemonProxy::Unmount(const std::string &mountPath, const std::str
         return ERR_INVALID_DATA;
     }
     int32_t ret =
-        Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_UNMOUNT), data, reply, option);
+        SendRequestToDaemon(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_UNMOUNT), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -225,7 +235,7 @@ ErrCode StorageDaemonProxy::FormatVolume(const std::string &devPath, const std::
         return ERR_INVALID_DATA;
     }
     int32_t ret =
-        Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_FORMAT_VOLUME), data, reply, option);
+        SendRequestToDaemon(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_FORMAT_VOLUME), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -247,7 +257,7 @@ ErrCode StorageDaemonProxy::Check(const std::string &devPath, const std::string 
         return ERR_INVALID_DATA;
     }
     int32_t ret =
-        Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_CHECK), data, reply, option);
+        SendRequestToDaemon(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_CHECK), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -268,7 +278,7 @@ ErrCode StorageDaemonProxy::Repair(const std::string &devPath, const std::string
         return ERR_INVALID_DATA;
     }
     int32_t ret =
-        Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_REPAIR), data, reply, option);
+        SendRequestToDaemon(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_REPAIR), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -292,7 +302,7 @@ ErrCode StorageDaemonProxy::SetLabel(const std::string &devPath,
         return ERR_INVALID_DATA;
     }
     int32_t ret =
-        Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_SET_LABEL), data, reply, option);
+        SendRequestToDaemon(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_SET_LABEL), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -318,7 +328,7 @@ ErrCode StorageDaemonProxy::ReadMetadata(const std::string &devPath,
         LOGE("ReadMetadata: write devPath failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(
+    int32_t ret = SendRequestToDaemon(
         static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_READ_METADATA), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
@@ -348,7 +358,7 @@ ErrCode StorageDaemonProxy::GetCapacity(const std::string &devPath, int64_t &tot
         LOGE("GetCapacity: write devPath failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(
+    int32_t ret = SendRequestToDaemon(
         static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_CAPACITY), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
@@ -378,7 +388,7 @@ ErrCode StorageDaemonProxy::MountFuseDevice(const std::string &mountPath, int32_
         LOGE("MountFuseDevice: write mountPath failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(
+    int32_t ret = SendRequestToDaemon(
         static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_MOUNT_FUSE_DEVICE), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
@@ -415,9 +425,8 @@ ErrCode StorageDaemonProxy::GetBlockInfoByType(const std::string &type, const st
         LOGE("GetBlockInfoByType: write diskId failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret =
-        Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_BLOCK_INFO_BY_TYPE), data, reply,
-                              option);
+    int32_t ret = SendRequestToDaemon(
+        static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_BLOCK_INFO_BY_TYPE), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -443,7 +452,7 @@ ErrCode StorageDaemonProxy::Partition(const std::string &diskPath, const std::st
         return ERR_INVALID_DATA;
     }
     int32_t ret =
-        Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_PARTITION), data, reply, option);
+        SendRequestToDaemon(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_PARTITION), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -463,8 +472,8 @@ ErrCode StorageDaemonProxy::GetPartitionTableInfo(const std::string &devPath, st
         LOGE("GetPartitionTableInfo: write devPath failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_PARTITION_TABLE_INFO),
-                                        data, reply, option);
+    int32_t ret = SendRequestToDaemon(
+        static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_PARTITION_TABLE_INFO), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -506,8 +515,8 @@ ErrCode StorageDaemonProxy::CreatePartition(const std::string &devPath, int32_t 
         LOGE("CreatePartition: write typeCode failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_CREATE_PARTITION),
-                                        data, reply, option);
+    int32_t ret = SendRequestToDaemon(
+        static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_CREATE_PARTITION), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -536,8 +545,8 @@ ErrCode StorageDaemonProxy::DeletePartitionInfo(const std::string &devPath, cons
         LOGE("DeletePartitionInfo: write partitionNum failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_DELETE_PARTITION),
-                                        data, reply, option);
+    int32_t ret = SendRequestToDaemon(
+        static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_DELETE_PARTITION), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -581,8 +590,8 @@ ErrCode StorageDaemonProxy::FormatPartition(const std::string &devPath, const st
         LOGE("FormatPartition: write quickFormat failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_FORMAT_PARTITION),
-                                        data, reply, option);
+    int32_t ret = SendRequestToDaemon(
+        static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_FORMAT_PARTITION), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -602,8 +611,8 @@ ErrCode StorageDaemonProxy::Erase(const std::string &devPath)
         LOGE("Erase: write devPath failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_ERASE),
-                                        data, reply, option);
+    int32_t ret = SendRequestToDaemon(
+        static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_ERASE), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -624,7 +633,7 @@ ErrCode StorageDaemonProxy::Eject(const std::string &devName)
         return ERR_INVALID_DATA;
     }
     int32_t ret =
-        Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_EJECT), data, reply, option);
+        SendRequestToDaemon(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_EJECT), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -659,9 +668,8 @@ ErrCode StorageDaemonProxy::CreateIsoImage(const std::string &devPath,
         LOGE("CreateIsoImage: write mountPath failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret =
-        Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_CREATE_ISO_IMAGE),
-                              data, reply, option);
+    int32_t ret = SendRequestToDaemon(
+        static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_CREATE_ISO_IMAGE), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -692,7 +700,7 @@ ErrCode StorageDaemonProxy::Burn(const std::string &devPath,
         return ERR_INVALID_DATA;
     }
     int32_t ret =
-        Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_BURN), data, reply, option);
+        SendRequestToDaemon(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_BURN), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -713,8 +721,8 @@ ErrCode StorageDaemonProxy::GetVolumeOpProcess(const std::string &volumeId, int3
         LOGE("GetVolumeOpProcess: write volumeId failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_VOLUME_OP_PROCESS),
-                                        data, reply, option);
+    int32_t ret = SendRequestToDaemon(
+        static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_VOLUME_OP_PROCESS), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -743,7 +751,7 @@ ErrCode StorageDaemonProxy::GetDiskSize(const std::string &devName, uint64_t &si
         LOGE("GetDiskSize: write devName failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(
+    int32_t ret = SendRequestToDaemon(
         static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_DISK_SIZE), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
@@ -779,7 +787,7 @@ ErrCode StorageDaemonProxy::ExecuteCommand(const std::vector<std::string> &cmd, 
             return ERR_INVALID_DATA;
         }
     }
-    int32_t ret = Remote()->SendRequest(
+    int32_t ret = SendRequestToDaemon(
         static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_EXECUTE_COMMAND), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
@@ -815,7 +823,7 @@ ErrCode StorageDaemonProxy::CreateDmLinear(const std::string &sourceDevPath,
         LOGE("CreateDmLinear: write params failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(
+    int32_t ret = SendRequestToDaemon(
         static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_CREATE_DM_LINEAR), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
@@ -847,7 +855,7 @@ ErrCode StorageDaemonProxy::GetBurnFileList(const std::string &srcDir, int32_t o
         LOGE("GetBurnFileList: write params failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(
+    int32_t ret = SendRequestToDaemon(
         static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_BURN_FILE_LIST), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
@@ -896,7 +904,7 @@ ErrCode StorageDaemonProxy::GetDiskPowerCycleCount(const std::string &devName, u
         LOGE("GetDiskPowerCycleCount: write devName failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(
+    int32_t ret = SendRequestToDaemon(
         static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_DISK_POWER_CYCLE_COUNT), data, reply, option);
     if (ret != ERR_OK) {
         return ret;
@@ -926,7 +934,7 @@ ErrCode StorageDaemonProxy::GetDiskPowerOnHours(const std::string &devName, uint
         LOGE("GetDiskPowerOnHours: write devName failed");
         return ERR_INVALID_DATA;
     }
-    int32_t ret = Remote()->SendRequest(
+    int32_t ret = SendRequestToDaemon(
         static_cast<uint32_t>(IStorageDaemonIpcCode::ADDON_GET_DISK_POWER_ON_HOURS), data, reply, option);
     if (ret != ERR_OK) {
         return ret;

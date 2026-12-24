@@ -3763,6 +3763,41 @@ HWTEST_F(DiskManagerTest, Mount_TestCase_014, TestSize.Level0)
     GTEST_LOG_(INFO) << "Mount_TestCase_014 End";
 }
 
+/**
+ * @tc.name: Mount_TestCase_015
+ * @tc.desc: Mount failure skips writeback when volumeMap_ is concurrently MOUNTED by another thread.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Mount_TestCase_015, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Mount_TestCase_015 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeUsbDisk("disk-26-cm"));
+    VolumeExternal vol = MakeUsbVolume("vol-26-cm", "disk-26-cm", "uuid-cm-15", UNMOUNTED);
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    auto &ufAdapter = MockUsbFuseAdapter::GetInstance();
+    EXPECT_CALL(ufAdapter, IsUsbFuseEnabledForFsType(_)).WillRepeatedly(Return(false));
+    const std::string concurrentPath = "/mnt/data/external/concurrent-mount";
+    EXPECT_CALL(sdAdapter, Mount(_, _, _, _, _))
+        .WillOnce(Invoke([&dm, &concurrentPath](const std::string &, const std::string &,
+                                                const std::string &, uint64_t, const std::string &) {
+            auto it = dm.volumeMap_.find("vol-26-cm");
+            if (it != dm.volumeMap_.end()) {
+                it->second.SetState(MOUNTED);
+                it->second.SetPath(concurrentPath);
+            }
+            return E_DAEMON_IPC_FAILED;
+        }));
+    EXPECT_NE(dm.Mount("vol-26-cm"), E_OK);
+    VolumeExternal out;
+    EXPECT_EQ(dm.GetVolumeById("vol-26-cm", out), E_OK);
+    EXPECT_EQ(out.GetState(), MOUNTED);
+    EXPECT_EQ(out.GetPath(), concurrentPath);
+    GTEST_LOG_(INFO) << "Mount_TestCase_015 End";
+}
+
 HWTEST_F(DiskManagerTest, Partition_TestCase_004, TestSize.Level0)
 {
     auto &dm = DiskManager::GetInstance();

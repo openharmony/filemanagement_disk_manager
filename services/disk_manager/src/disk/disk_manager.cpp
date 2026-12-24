@@ -935,6 +935,10 @@ int32_t DiskManager::Mount(const std::string &volumeId, const MountParam &mountP
             LOGI("Mount: roll back to state before mount, volumeId=%{public}s", volumeId.c_str());
             volExternal.SetState(stateBeforeMount);
         }
+        if (mountErr != DiskManagerErrNo::E_OK && it->second.GetState() == VolumeState::MOUNTED) {
+            LOGW("Mount: volumeId=%{public}s concurrently mounted, skip writeback", volumeId.c_str());
+            return dfx.Finish(mountErr);
+        }
         it->second = volExternal;
     }
     return dfx.Finish(mountErr);

@@ -176,6 +176,36 @@ HWTEST_F(ExternalDiskInfoTest, Unmarshalling_OverMaxVolumeCount_TestCase_001, Te
     EXPECT_EQ(result, nullptr);
 }
 
+HWTEST_F(ExternalDiskInfoTest, Marshalling_OverMaxVolumeCount_TestCase_001, TestSize.Level0)
+{
+    ExternalDiskInfo info;
+    info.SetDiskId("disk-8-0");
+    info.SetDiskType(USB_FLAG);
+    std::vector<std::string> volIds(257, "vol-8-1");
+    info.SetVolumeIds(std::move(volIds));
+    info.SetVendorId(1921);
+    info.SetProductId(21889);
+    Parcel parcel;
+    EXPECT_FALSE(info.Marshalling(parcel));
+}
+
+HWTEST_F(ExternalDiskInfoTest, Marshalling_MaxVolumeCountBoundary_TestCase_001, TestSize.Level0)
+{
+    ExternalDiskInfo info;
+    info.SetDiskId("disk-8-0");
+    info.SetDiskType(USB_FLAG);
+    std::vector<std::string> volIds(256, "vol-8-1");
+    info.SetVolumeIds(std::move(volIds));
+    info.SetVendorId(0);
+    info.SetProductId(0);
+    Parcel parcel;
+    EXPECT_TRUE(info.Marshalling(parcel));
+    ExternalDiskInfo *result = ExternalDiskInfo::Unmarshalling(parcel);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->GetVolumeIds().size(), 256U);
+    delete result;
+}
+
 HWTEST_F(ExternalDiskInfoTest, Unmarshalling_OversizedVolumeId_TestCase_001, TestSize.Level0)
 {
     Parcel parcel;

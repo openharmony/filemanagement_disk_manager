@@ -15,6 +15,8 @@
 
 状态切换由 `SetVolumeStateLocked`（调用方持 `volumeMapMutex_` 锁）统一执行。操作失败时回退到操作前状态，不要停留在中间状态。
 
+**Mount 失败回写并发守卫**：`DiskManager::Mount` 在无锁窗口执行 `MountVolumeEntry` 后重新加锁回写 `volumeMap_` 时，若挂载失败且 `volumeMap_` 中状态已被并发线程改为 `MOUNTED`（并发成功挂载），则跳过旧快照回写、直接返回失败码——避免用 UNMOUNTED 旧快照覆盖并发已发布的 MOUNTED 状态与路径。成功路径的状态变更校验（第926行 `mountErr==E_OK` 分支）不受影响。
+
 **DAMAGED 状态定义**：设备接入后自动挂载失败的状态（由 `MarkVolumeAbnormal` 标记，reason 见"异常卷标记与广播"节），此时卷从未挂载成功、无挂载点，本质是 **UNMOUNTED 的特殊版本**。原则：**放行 UNMOUNTED 状态的操作，预期也应该放行 DAMAGED**——新增或修改卷状态限制时按此原则同步评估 DAMAGED 的放行豁免（当前豁免清单见"异常卷标记与广播"节）。
 
 ## 锁模型
