@@ -45,6 +45,12 @@
 
 **vendor 呈现**：`BlockInfo.vendor` 保留 daemon 原始值（MMC/SD 设备为 manfid 十六进制原文，sysfs `0x%06x` 格式如 `"0x000003"`；U 盘/SATA 为 SCSI vendor 串），extraInfo JSON 同样保持原始值，**仅写入 `Disk::vendor_` 时转换**——`uevent_bootstrap` 的 `ResolveVendorForDisplay`：MMC 设备经 `disk.cpp` 的 string 映射表（SD 协会 CID MID 原文：0x000003=SanDisk/0x00001b=SamSung/0x000028=Lexar/0x000074=Transcend，**非 USB VID**；转换函数 `ResolveMmcVendorName` 随 innerkits 导出供其它领域复用）查表，未收录（含空串与 "Unknown" 哨兵）统一返回 "Unknown"；非 MMC 设备原样透传。广播（CommonEvent "vendor"）与 GetAllDisks/GetDiskById IPC 均从 `Disk::vendor_` 带出转换值；`Disk::Marshalling` 尾部追加传输，旧版本对端读空串不崩溃。
 
+**车机（CDC_STORAGE）差异**：
+- `OnBlockDiskUevent` 经 `HandleBlockDiskUevent` 分发并统计耗时，单个 uevent 处理超过 30s 上报 `ReportBehavior(..., "TIMEOUT")`（funcName 为 `UeventBootstrap::HandleDiskAdd/Remove/Change`）。
+- `BuildAndSyncPartitions` 建盘节点前经 `ResolveDiskTypeForEnv` 登记 diskId 的磁盘类型（已登记的盘经 `GetDiskTypeById` 取类型，否则按 disk_config 匹配），供超时时定位 USB hub 端口；每次发现只登记这一次，卷节点超时靠区间匹配归属到盘。拔盘或放弃该盘时 `ForgetDiskType`。发现链路上的 daemon 调用超时会复位端口，设备重新枚举后经 remove/add 重走发现（见 `storage-daemon-adapter.md`）。
+- 挂载前检查修复见下文"异常卷标记与广播"节的车机条目；daemon 侧 Check 超时（60s）同样不阻断挂载。
+- 无分区整盘：add/change 时，若整盘卷不存在或处于 UNMOUNTED/DAMAGED/FORMAT_FINISH_FAIL，则补发现并挂载（`ShouldRetryWholeDiskMount`，行车记录仪第一次没挂上时靠后续事件补挂）；MOUNTED、CHECKING 等状态不重入。
+
 ## 挂载策略（ComputeVolumeMountPolicy）
 
 `DiskManager::ComputeVolumeMountPolicy(diskId, fsType)` 决定卷挂载方式，策略互斥、优先级如下：
@@ -174,6 +180,7 @@ MTP/PTP 设备不走 uevent、不在 DiskType 枚举与 disk_config 白名单内
 
 - 状态转换/卷操作/挂载策略：`disk_manager_server_test`（源文件 `disk_manager_test.cpp`）
 - uevent 解析/异常卷检测：`uevent_bootstrap_test`、`uevent_env_parser_test`
+- 车机发现差异（挂载前 Check、整盘补挂载、磁盘类型登记/删除）：`uevent_bootstrap_test` 中 `Cdc*`/`WholeDiskMbrRepeatAdd*` 用例；statvfs 限时与登记点：`disk_manager_test.cpp` 中 `*_Cdc*` 用例（均只在 `CDC_STORAGE` 下编译）
 - sysfs 直读：`sysfs_reader_test`
 - 公共事件（含异常卷广播）：`disk_manager_common_event_publisher_test`
 - 分区表解析：`partition_table_parser_test`、`partition_types_test`

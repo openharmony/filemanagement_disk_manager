@@ -25,7 +25,8 @@
 | `pc_encryption_adapter_test` / `usb_fuse_adapter_test` | dlopen 适配器 |
 | `edm_adapter_test` | EdmAdapter（挂载拦截/刻录管控） |
 | `sysfs_reader_test` | sysfs 直读 |
-| `storage_daemon_adapter_test` / `storage_daemon_proxy_test` | StorageDaemonAdapter / Proxy |
+| `storage_daemon_adapter_test` / `storage_daemon_proxy_test` | StorageDaemonAdapter / Proxy（车机下另编入 `storage_daemon_adapter_cdc_test.cpp`：超时码透传、磁盘类型登记表、按端口复位） |
+| `usb_hub_ctl_test` | UsbHubCtl / UsbdCdcClient（仅 `car_device_enable` 定义并加入聚合 group） |
 | `uevent_bootstrap_test` / `uevent_env_parser_test` | UeventBootstrap / UeventEnvParser |
 | `voldata_uuid_store_test` | VoldataUuidStore |
 
@@ -52,7 +53,7 @@ defines = [
 | define | 何时启用 | 测试影响 |
 |--------|----------|----------|
 | `PC_MANAGER` | target pc/2in1/tablet；unittest/BUILD.gn 按需追加 | 加密 U 盘用例须在该 define 下编译 |
-| `CDC_STORAGE` | target car | DVR_USB 卷公共事件仅发布给 user 0 的用例；`uevent_bootstrap_test` 发现期挂载前 Check 的用例 |
+| `CDC_STORAGE` | target car | DVR_USB 卷公共事件仅发布给 user 0 的用例；外卡超时与端口复位用例（`usb_hub_ctl_test`、`storage_daemon_adapter_cdc_test.cpp`、`uevent_bootstrap_test`/`disk_manager_test.cpp` 中带 `Cdc` 的用例，含发现期挂载前 Check） |
 | `EDM_ADAPTER_ENABLE` | 部件含 customization_enterprise_device_management | edm_adapter_test 编译 |
 
 ## Fuzz 测试
@@ -94,6 +95,10 @@ defines = [
 | 手写桩 | MockIPCSkeleton、MockDlfcn、MockParameters（system::GetParameter）、MockAccessTokenKit、MockSystemAbilityManager 等 | 静态成员变量注入返回值 |
 
 `test/mock/uevent_bootstrap_mock/` 提供三个重定向头（db/disk/notification），供 `uevent_bootstrap_test` 编译时替换依赖。
+
+**车机宏下的存量 uevent 用例**：`uevent_bootstrap_test` 在车机上同样定义 `CDC_STORAGE`，存量用例大量以 `WillOnce` 钉死 `GetDiskById`/`GetVolumeById` 调用次数。`CDC_STORAGE` 分支在发现链路上新增对这两个接口的调用，会让这些用例只在车机上失败；车机查磁盘类型走 `GetDiskTypeById`（fixture `SetUp` 已放开次数），改变发现行为的（如无分区整盘补挂载）在受影响用例里用 `#ifdef CDC_STORAGE` 补车机期望。
+
+**车机超时用例的写法**：`UsbHubCtl::RunWithIoTimeout` 超时类用例用阻塞到手动放行的 worker 体（共享状态按值捕获）模拟卡住的 IO，超时断言后放行并等 worker 退出，避免残留 worker 占用端口计数；端口上限用例通过 `private = public` 调 `TryEnterIoTimeoutThread` 占满计数、析构时归还。usbd_cdc 报文校验用本地 `IPCObjectStub` 桩（经 samgr mock 的 `CheckSystemAbility` 返回），同受下文"上板配套性红线"约束。
 
 samgr mock（`mock_system_ability_manager.cpp`）为**链接期符号替换**：编入测试目标 sources 后，进程内 `SystemAbilityManagerClient::GetSystemAbilityManager()` 一律走 `ISystemAbilityBase::sab` 静态注入（未注入返回 nullptr）。覆盖建连成功分支时，`GetSystemAbility` 返回本地 `IRemoteStub` mock 的 `AsObject()`：`iface_cast` 对本地 stub 走 `NewInstance` 非 proxy 分支，经 `AsInterface()` 虚调用返回 stub 自身，不依赖 proxy 侧 `BrokerDelegator` 注册；对 samgr 返回的远程 proxy 对象则查注册表，测试二进制未链 proxy 实现时必失败。该虚调用发生在系统 `libipc_single.z.so` 内，上板须保证配套（见"本地执行与板上部署"）。
 

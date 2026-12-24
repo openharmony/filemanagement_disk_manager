@@ -14,6 +14,7 @@
 | 13600001-13600025 | 通用错误（权限/参数/不存在，与 storage 对齐） |
 | 13601204 | statvfs |
 | 13601701-13601715 | 卷状态/挂载/卸载/其他挂载 |
+| 13601719 | `E_TIMEOUT_MOUNT`：车机 storage_daemon 外卡操作超时（与 storage 对齐） |
 | 13601730-13601731 | 卷修复 |
 | 13601739-13601751 | 分区操作（含 1751 `E_QUERY_VOLUME_IN_USE_ERROR`） |
 | 13601801-13601806 | 光盘/刻录 |
@@ -35,6 +36,8 @@ NAPI/JS 层错误码在 `common/include/disk_manager_napi_errno.h`（基址 `136
 | apl | system_basic |
 
 `DiskManagerProvider` 继承 `SystemAbility` + `DiskManagerStub`，`REGISTER_SYSTEM_ABILITY_BY_ID(DiskManagerProvider, DISK_MANAGER_SA_ID, false)`。
+
+车机调用 usbd_cdc 复位 USB 端口需要 `ohos.permission.MANAGE_USB_CONFIG`，该权限写在所有产品共用的 `disk_manager.cfg` 中。
 
 ## OnStart 序列
 
@@ -147,6 +150,14 @@ RAII 行为埋点类，用于 IPC 与业务层入口的 START/SUCCESS/FAIL 上�
 
 `RadarParameter` 字段：`orgPkg`、`userId`、`funcName`、`bizScene`、`bizStage`、`keyElxLevel`、`toCallPkg`、`fileStatus`、`errorCode`。**无耗时字段**。
 
+车机（CDC_STORAGE）额外的行为事件，均走 `ReportBehavior`、不计入故障统计：
+
+| funcName | status | 触发 |
+|----------|--------|------|
+| `UsbHubCtl::ResetPort` / `UsbHubCtl::PowerDown` | SUCCESS / FAIL | USB hub 端口复位/断电，`info.extra` 含端口、窗口计数与 caller |
+| `UsbHubCtl::HandleHubCtl` | SUCCESS | 已有端口控制在进行，本次跳过 |
+| `UeventBootstrap::HandleDiskAdd/Remove/Change` | TIMEOUT | 单个 uevent 处理耗时超过 30s，`info.extra` 含 action、costMs、ret |
+
 ## HiAudit
 
 单例 + `NoCopyable`，本地审计日志文件写入（CSV 格式 + 滚动）。
@@ -177,4 +188,5 @@ RAII 行为埋点类，用于 IPC 与业务层入口的 START/SUCCESS/FAIL 上�
 - EDM：`edm_adapter_test`（mock `mock_parameters.cpp` 替换 system::GetParameter）
 - DFX：`disk_manager_dfx_test`、`disk_manager_dfx_types_test`
 - Radar：`disk_manager_radar_test`；HiAudit：`hi_audit_test`
+- 车机端口控制与 usbd_cdc 客户端：`usb_hub_ctl_test`（仅 `car_device_enable` 编译）
 - Fuzz：`diskmanagerprovider_fuzzer`、`diskmanagerstub_fuzzer`、`diskmanagerutils_fuzzer`

@@ -95,7 +95,7 @@ VolumeExternal MakeDvrVolume()
 {
     VolumeCore core("vol-dvr-ut", EXTERNAL, "disk-dvr-ut");
     VolumeExternal v(core);
-    v.SetFlags(static_cast<int32_t>(DVR));
+    v.SetFlags(static_cast<int32_t>(DVR_USB));
     v.SetFsUuid("fs-uuid-dvr");
     v.SetPath("/mnt/data/dvr/fs-uuid-dvr");
     v.SetFsType(static_cast<int32_t>(VFAT));
@@ -373,7 +373,7 @@ HWTEST_F(CommonEventPublisherTest, PublishVolumeChange_DvrOnlyU0_TestCase_001, T
     const VolumeState dvrStates[] = {MOUNTED, UNMOUNTED, BAD_REMOVAL, EJECTING, REMOVED};
     for (VolumeState s : dvrStates) {
         VolumeExternal vol = MakeDvrVolume();
-        ASSERT_EQ(vol.GetFlags(), static_cast<int32_t>(DVR));
+        ASSERT_EQ(vol.GetFlags(), static_cast<int32_t>(DVR_USB));
         EXPECT_NO_THROW(CommonEventPublisher::PublishVolumeChange(s, vol));
     }
 
@@ -396,7 +396,7 @@ HWTEST_F(CommonEventPublisherTest, PublishVolumeChange_DvrOnlyU0_TestCase_002, T
     EXPECT_NO_THROW(CommonEventPublisher::PublishVolumeChange(MOUNTED, vDvr));
 
     VolumeExternal vNormal = MakeSampleVolume();
-    ASSERT_NE(vNormal.GetFlags(), static_cast<int32_t>(DVR));
+    ASSERT_NE(vNormal.GetFlags(), static_cast<int32_t>(DVR_USB));
     EXPECT_NO_THROW(CommonEventPublisher::PublishVolumeChange(MOUNTED, vNormal));
 
     VolumeExternal vDvr2 = MakeDvrVolume();
@@ -431,7 +431,7 @@ HWTEST_F(CommonEventPublisherTest, PublishVolumeChange_DvrOnlyU0_TestCase_003, T
     }
 
     VolumeExternal exact = MakeDvrVolume();
-    exact.SetFlags(static_cast<int32_t>(DVR));
+    exact.SetFlags(static_cast<int32_t>(DVR_USB));
     EXPECT_NO_THROW(CommonEventPublisher::PublishVolumeChange(MOUNTED, exact));
 
     GTEST_LOG_(INFO) << "PublishVolumeChange_DvrOnlyU0_TestCase_003 End";

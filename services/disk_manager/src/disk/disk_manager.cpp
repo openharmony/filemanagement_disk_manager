@@ -29,6 +29,9 @@
 #include "adapter/edm_adapter.h"
 #endif
 #include "adapter/pc_encryption_adapter.h"
+#ifdef CDC_STORAGE
+#include "cdc/usb_hub_ctl.h"
+#endif
 
 #include "errors.h"
 #include "disk_manager_dfx.h"
@@ -62,6 +65,7 @@
 #include <sys/statvfs.h>
 #include <sys/xattr.h>
 #include <thread>
+#include <utility>
 
 #include "parameter.h"
 #include "parameters.h"
@@ -677,6 +681,10 @@ int32_t DiskManager::EnsureFsUuidReady(VolumeExternal &volExternal, std::string 
     std::string uuid;
     std::string type;
     std::string label;
+#ifdef CDC_STORAGE
+    StorageDaemonAdapter::GetInstance().NoteDiskType(volExternal.GetDiskId(), volExternal.GetFlags(),
+                                                     "/dev/block/" + volExternal.GetId());
+#endif
     const int32_t err =
         StorageDaemonAdapter::GetInstance().ReadMetadata("/dev/block/" + volExternal.GetId(), uuid, type, label);
     if (err != ERR_OK) {
@@ -1626,6 +1634,19 @@ int32_t DiskManager::GetDiskById(const std::string &diskId, Disk &out)
     return DiskManagerErrNo::E_OK;
 }
 
+#ifdef CDC_STORAGE
+int32_t DiskManager::GetDiskTypeById(const std::string &diskId, int32_t &diskType)
+{
+    std::shared_lock<std::shared_mutex> diskReadLock(diskMapMutex_);
+    auto it = diskMap_.find(diskId);
+    if (it == diskMap_.end()) {
+        return E_NON_EXIST;
+    }
+    diskType = it->second.GetDiskType();
+    return DiskManagerErrNo::E_OK;
+}
+#endif
+
 int32_t DiskManager::UpdateDisk(const Disk &disk)
 {
     std::unique_lock<std::shared_mutex> diskWriteLock(diskMapMutex_);
@@ -1816,6 +1837,37 @@ int32_t DiskManager::SetVolumeDiscState(const std::string &volumeId, CdromState 
     return DiskManagerErrNo::E_OK;
 }
 
+#ifdef CDC_STORAGE
+namespace {
+constexpr uint32_t STATVFS_IO_TIMEOUT_S = 5U;
+
+int32_t StatvfsTimed(const std::string &path, int32_t diskType, const std::string &caller, struct statvfs &diskInfo)
+{
+    int ret = 0;
+    UsbHubPort port = UsbHubCtl::GetPortByDiskType(diskType);
+    if (port != UsbHubPort::UNKNOWN) {
+        using StatvfsResult = std::pair<int, struct statvfs>;
+        StatvfsResult statResult {};
+        if (!UsbHubCtl::RunWithIoTimeout(
+            [path]() -> StatvfsResult {
+                struct statvfs info {};
+                int res = statvfs(path.c_str(), &info);
+                return {res, info};
+            },
+            STATVFS_IO_TIMEOUT_S, port, caller + " statvfs", statResult)) {
+            LOGE("%{public}s statvfs timeout, path=%{public}s", caller.c_str(), GetAnonyString(path).c_str());
+            return DiskManagerErrNo::E_STATVFS;
+        }
+        ret = statResult.first;
+        diskInfo = statResult.second;
+    } else {
+        ret = statvfs(path.c_str(), &diskInfo);
+    }
+    return ret;
+}
+} // namespace
+#endif
+
 int32_t DiskManager::GetFreeSizeOfVolume(const std::string &volumeUuid, int64_t &freeSize)
 {
     freeSize = 0;
@@ -1823,6 +1875,7 @@ int32_t DiskManager::GetFreeSizeOfVolume(const std::string &volumeUuid, int64_t 
     std::string fsType;
     std::string blockVolId;
     std::string extraInfo;
+    int32_t diskType = DISK_TYPE_UNKNOWN;
     {
         std::shared_lock<std::shared_mutex> volReadLock(volumeMapMutex_);
         VolumeExternal vol;
@@ -1833,13 +1886,18 @@ int32_t DiskManager::GetFreeSizeOfVolume(const std::string &volumeUuid, int64_t 
         fsType = vol.GetFsTypeString();
         blockVolId = vol.GetId();
         extraInfo = vol.GetExtraInfo();
+        diskType = vol.GetFlags();
         LOGI("GetFreeSizeOfVolume path is %{public}s", path.c_str());
     }
     if (path.empty()) {
         return DiskManagerErrNo::E_NON_EXIST;
     }
     struct statvfs diskInfo {};
+#ifdef CDC_STORAGE
+    const int ret = StatvfsTimed(path, diskType, "DiskManager::GetFreeSizeOfVolume", diskInfo);
+#else
     const int ret = statvfs(path.c_str(), &diskInfo);
+#endif
     LOGI("GetFreeSizeOfVolume statvfs ret=%{public}d", ret);
     if (ret != 0) {
         return DiskManagerErrNo::E_STATVFS;
@@ -1890,6 +1948,7 @@ int32_t DiskManager::GetTotalSizeOfVolume(const std::string &volumeUuid, int64_t
     std::string path;
     std::string fsType;
     std::string blockVolId;
+    int32_t diskType = DISK_TYPE_UNKNOWN;
     {
         std::shared_lock<std::shared_mutex> volReadLock(volumeMapMutex_);
         VolumeExternal vol;
@@ -1899,12 +1958,17 @@ int32_t DiskManager::GetTotalSizeOfVolume(const std::string &volumeUuid, int64_t
         path = vol.GetPath();
         fsType = vol.GetFsTypeString();
         blockVolId = vol.GetId();
+        diskType = vol.GetFlags();
     }
     if (path.empty()) {
         return DiskManagerErrNo::E_NON_EXIST;
     }
     struct statvfs diskInfo {};
+#ifdef CDC_STORAGE
+    const int ret = StatvfsTimed(path, diskType, "DiskManager::GetTotalSizeOfVolume", diskInfo);
+#else
     const int ret = statvfs(path.c_str(), &diskInfo);
+#endif
     LOGI("GetTotalSizeOfVolume statvfs ret=%{public}d", ret);
     if (ret != 0) {
         return DiskManagerErrNo::E_STATVFS;
@@ -2820,6 +2884,12 @@ int32_t DiskManager::UpdateVolumeAfterFormat(const std::string &volumeId, const 
     std::string uuid;
     std::string type;
     std::string label;
+    Disk disk;
+#ifdef CDC_STORAGE
+    if (GetDiskById(diskId, disk) == E_OK) {
+        StorageDaemonAdapter::GetInstance().NoteDiskType(diskId, disk.GetDiskType(), devPath);
+    }
+#endif
     StorageDaemonAdapter::GetInstance().ReadMetadata(devPath, uuid, type, label);
     if (!IsUuidValid(uuid)) {
         LOGE("UpdateVolumeAfterFormat: uuid is invalid volId=%{public}s uuid=%{public}s",
@@ -2831,7 +2901,6 @@ int32_t DiskManager::UpdateVolumeAfterFormat(const std::string &volumeId, const 
         uuid = DedupFsUuidUnlocked(volumeId, uuid);
     }
     UpdateVoldataMappingAfterFormat(diskId, oldFsUuid, uuid, fsType);
-    Disk disk;
     bool isInternalDataDisk = (GetDiskById(diskId, disk) == E_OK && disk.IsInternalDataDisk());
     std::unique_lock<std::shared_mutex> volWriteLock(volumeMapMutex_);
     auto it = volumeMap_.find(volumeId);
@@ -3221,6 +3290,9 @@ int32_t DiskManager::MountVolumeByPath(const std::string &diskId, const std::str
     if (mountParam.GetReadOnly()) {
         mountFlag |= static_cast<uint64_t>(MS_RDONLY);
     }
+#ifdef CDC_STORAGE
+    StorageDaemonAdapter::GetInstance().NoteDiskType(diskId, disk.GetDiskType(), volPath);
+#endif
     int32_t res = InitAndMountVolume(volExternal, volPath, mountFlag);
     if (res != E_OK) {
         LOGI("MountVolumeByPath: mount failed, err=%{public}d", res);

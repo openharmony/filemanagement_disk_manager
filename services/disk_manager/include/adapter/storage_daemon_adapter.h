@@ -61,6 +61,12 @@ public:
     int32_t Partition(const std::string &diskPath, const std::string &partitionType);
     /** 调用 storage_daemon GetBlockInfoByType（出参载荷格式见 storage_daemon / IStorageDaemon 约定）。 */
     int32_t GetBlockInfoByType(const std::string &type, std::string &blockInfos, const std::string &diskId = "");
+#ifdef CDC_STORAGE
+    /** 登记 diskId 的 diskType；devPath 非空时同时登记为该盘的别名。超时复位时按 diskId 或 devPath 反查 */
+    void NoteDiskType(const std::string &diskId, int32_t diskType, const std::string &devPath = "");
+    /** 删除 diskId 的 diskType 及其名下全部 devPath 别名 */
+    void ForgetDiskType(const std::string &diskId);
+#endif
     int32_t GetPartitionTableInfo(const std::string &devPath, std::string &execRet);
     int32_t CreatePartition(const std::string &devPath, int32_t partitionNum,
                             int64_t startSector, int64_t endSector,

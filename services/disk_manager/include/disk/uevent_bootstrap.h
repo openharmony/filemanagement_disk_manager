@@ -50,6 +50,10 @@ private:
     static int32_t HandleDiskAdd(const UeventEnv &env);
     /** change 刷新分区与卷；内置数据盘 Partition 中跳过（由 RediscoverDiskVolumes 处理）。 */
     static int32_t HandleDiskChange(const UeventEnv &env);
+#ifdef CDC_STORAGE
+    /** 车机：分发 add/remove/change，并在处理超时时上报。 */
+    static int32_t HandleBlockDiskUevent(const UeventEnv &env);
+#endif
     static int32_t DiscoverPartitionsAndVolumes(const UeventEnv &env, bool publishNewDiskEvent);
     static std::vector<std::string> SplitLine(std::string &line, std::string &token);
     static bool ParasConfig();

@@ -134,6 +134,12 @@ protected:
         UeventBootstrap::diskConfigList_.clear();
         UeventBootstrap::ResetPartitionSnapshotForTest();
         ON_CALL(DiskManager::GetInstance(), GetDiskById(_, _)).WillByDefault(Return(E_OK));
+#ifdef CDC_STORAGE
+        // 车机每次发现都会查磁盘类型，放开次数，避免存量用例刷 uninteresting call 告警
+        EXPECT_CALL(DiskManager::GetInstance(), GetDiskTypeById(_, _))
+            .Times(AnyNumber())
+            .WillRepeatedly(Return(E_OK));
+#endif
         ON_CALL(DiskManager::GetInstance(), OnVolumeCreated(_)).WillByDefault(Return(E_OK));
         ON_CALL(DiskManager::GetInstance(), IsPartitioning(_)).WillByDefault(Return(false));
         ON_CALL(DiskManager::GetInstance(), UpdateVolumeMetadata(_, _, _, _)).WillByDefault(Return(E_OK));
@@ -1566,6 +1572,11 @@ HWTEST_F(UeventBootstrapTest, DiscoverPartitionsAndVolumes_WholeDiskNoFs_TestCas
     EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadPartitionTable(_, _, _))
         .WillOnce(DoAll(SetArgReferee<1>(dump), SetArgReferee<2>(0), Return(E_OK)));
     EXPECT_CALL(DiskManager::GetInstance(), ReplacePartitionsForDisk(_, _)).WillOnce(Return(E_OK));
+#ifdef CDC_STORAGE
+    // 车机无分区整盘卷不存在时会补发现；整盘无文件系统（ReadMetadata 失败）仍不建卷
+    EXPECT_CALL(DiskManager::GetInstance(), GetVolumeById(Eq("vol-8-1"), _)).WillOnce(Return(E_NON_EXIST));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadMetadata(_, _, _, _)).WillOnce(Return(-1));
+#endif
     EXPECT_CALL(DiskManager::GetInstance(), OnVolumeCreated(_)).Times(0);
     EXPECT_CALL(DiskManager::GetInstance(), UpdateVolumeMetadata(_, _, _, _)).Times(0);
     int32_t ret = UeventBootstrap::DiscoverPartitionsAndVolumes(env, false);
@@ -3548,6 +3559,266 @@ HWTEST_F(UeventBootstrapTest, WholeDiskMbrNoPartDirectFsMount_TestCase_001, Test
     int32_t ret = UeventBootstrap::HandleDiskAdd(env);
     EXPECT_EQ(ret, DiskManagerErrNo::E_OK);
 }
+
+#ifdef CDC_STORAGE
+/**
+ * @tc.name: WholeDiskMbrRepeatAddUnmountedMount_TestCase_001
+ * @tc.desc: 磁盘已登记且 MBR 无分区：已挂载的重复 add 不再挂载；卷未挂载时再次 add 触发整盘挂载。
+ * @tc.type: FUNC
+ * @tc.require: 20260807939139
+ */
+HWTEST_F(UeventBootstrapTest, WholeDiskMbrRepeatAddUnmountedMount_TestCase_001, TestSize.Level0)
+{
+    UeventEnv env = MakeUenv("add", 8, 0, "/devices/sda", "disk", "block", "sda");
+    std::string dump = "DISK mbr\n";
+
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), CreateBlockDeviceNode(_, _, _, _))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadPartitionTable(_, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(dump), SetArgReferee<2>(0), Return(E_OK)));
+    EXPECT_CALL(DiskManager::GetInstance(), ReplacePartitionsForDisk(_, _))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(DiskManager::GetInstance(), GetVolumeById(Eq("vol-8-0"), _))
+        .WillOnce(Invoke([](const std::string &, VolumeExternal &out) {
+            out.SetState(MOUNTED);
+            return E_OK;
+        }));
+    ExpectIsPartitioningFalse(1);
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadMetadata(_, _, _, _)).Times(0);
+    EXPECT_CALL(DiskManager::GetInstance(), OnVolumeCreated(_)).Times(0);
+    EXPECT_CALL(DiskManager::GetInstance(), Mount(_, _)).Times(0);
+    ASSERT_EQ(UeventBootstrap::DiscoverPartitionsAndVolumes(env, false), DiskManagerErrNo::E_OK);
+    testing::Mock::VerifyAndClearExpectations(&DiskManager::GetInstance());
+    testing::Mock::VerifyAndClearExpectations(&MockStorageDaemonAdapter::GetInstance());
+
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), CreateBlockDeviceNode(_, _, _, _))
+        .WillOnce(Return(E_OK))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadPartitionTable(_, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(dump), SetArgReferee<2>(0), Return(E_OK)));
+    EXPECT_CALL(DiskManager::GetInstance(), ReplacePartitionsForDisk(_, _))
+        .WillOnce(Return(E_OK));
+    EXPECT_CALL(DiskManager::GetInstance(), GetVolumeById(Eq("vol-8-0"), _))
+        .WillOnce(Invoke([](const std::string &, VolumeExternal &out) {
+            out.SetState(UNMOUNTED);
+            return E_OK;
+        }));
+    EXPECT_CALL(DiskManager::GetInstance(), GetDiskById(_, _)).WillRepeatedly(Return(E_OK));
+    EXPECT_CALL(BlockInfoTable::GetInstance(), ReadExtDiskInfoFromDaemon(_, _)).WillOnce(Return(-1));
+    EXPECT_CALL(DiskManager::GetInstance(), OnVolumeCreated(_)).WillOnce(Return(E_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadMetadata(_, _, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(std::string("mbr-direct-uuid")),
+                        SetArgReferee<2>(std::string("exfat")),
+                        SetArgReferee<3>(std::string("")),
+                        Return(E_OK)));
+    ExpectIsPartitioningFalse(2);
+    EXPECT_CALL(DiskManager::GetInstance(), UpdateVolumeMetadata(_, _, _, _)).WillOnce(Return(E_OK));
+    EXPECT_CALL(DiskManager::GetInstance(), MarkVolumeAbnormal(_, _)).Times(0);
+    EXPECT_CALL(DiskManager::GetInstance(), Mount(_, _)).WillOnce(Return(E_OK));
+    EXPECT_EQ(UeventBootstrap::DiscoverPartitionsAndVolumes(env, false), DiskManagerErrNo::E_OK);
+}
+
+static constexpr const char *CDC_MBR_NO_PART_DUMP = "DISK mbr\n";
+static constexpr const char *CDC_WHOLE_DISK_VOL_PATH = "/dev/block/vol-8-0";
+constexpr int32_t ARGS_TWO = 2;
+static void ClearCdcDiskTypeCalls()
+{
+    MockStorageDaemonAdapter::noteDiskTypeCalls_.clear();
+    MockStorageDaemonAdapter::forgetDiskTypeCalls_.clear();
+}
+
+// 已登记的无分区 MBR 盘：读分区表并同步空分区列表
+static void ExpectCdcMbrNoPartTable()
+{
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadPartitionTable(_, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(std::string(CDC_MBR_NO_PART_DUMP)),
+            SetArgReferee<ARGS_TWO>(0), Return(E_OK)));
+    EXPECT_CALL(DiskManager::GetInstance(), ReplacePartitionsForDisk(_, _)).WillOnce(Return(E_OK));
+}
+
+// 整盘 exfat 卷被重新发现、建卷并挂载
+static void ExpectCdcWholeDiskMounted()
+{
+    EXPECT_CALL(DiskManager::GetInstance(), GetDiskById(_, _)).WillRepeatedly(Return(E_OK));
+    EXPECT_CALL(BlockInfoTable::GetInstance(), ReadExtDiskInfoFromDaemon(_, _)).WillOnce(Return(-1));
+    EXPECT_CALL(DiskManager::GetInstance(), OnVolumeCreated(_)).WillOnce(Return(E_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadMetadata(_, _, _, _))
+        .WillOnce(DoAll(SetArgReferee<DISK_METADATA_ARG_UUID>(std::string("cdc-uuid")),
+                        SetArgReferee<DISK_METADATA_ARG_TYPE>(std::string("exfat")),
+                        SetArgReferee<DISK_METADATA_ARG_LABEL>(std::string("")), Return(E_OK)));
+    EXPECT_CALL(DiskManager::GetInstance(), UpdateVolumeMetadata(_, _, _, _)).WillOnce(Return(E_OK));
+    EXPECT_CALL(DiskManager::GetInstance(), MarkVolumeAbnormal(_, _)).Times(0);
+    EXPECT_CALL(DiskManager::GetInstance(), Mount(_, _)).WillOnce(Return(E_OK));
+}
+
+/**
+ * @tc.name: CdcPreMountCheckTimeout_StillMount_TestCase_001
+ * @tc.desc: 车机：整盘卷处于 DAMAGED 时重复 add 补发现；挂载前以卷节点、fsType、autoFix=true 调 Check，
+ *           Check 超时不阻断挂载。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(UeventBootstrapTest, CdcPreMountCheckTimeout_StillMount_TestCase_001, TestSize.Level0)
+{
+    UeventEnv env = MakeUenv("add", 8, 0, "/devices/sda", "disk", "block", "sda");
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), CreateBlockDeviceNode(_, _, _, _))
+        .WillOnce(Return(E_OK))
+        .WillOnce(Return(E_OK));
+    ExpectCdcMbrNoPartTable();
+    EXPECT_CALL(DiskManager::GetInstance(), GetVolumeById(Eq("vol-8-0"), _))
+        .WillOnce(Invoke([](const std::string &, VolumeExternal &out) {
+            out.SetState(DAMAGED);
+            return E_OK;
+        }));
+    ExpectIsPartitioningFalse(2);
+    ExpectCdcWholeDiskMounted();
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Check(Eq(CDC_WHOLE_DISK_VOL_PATH), Eq("exfat"), true))
+        .WillOnce(Return(E_TIMEOUT_MOUNT));
+    EXPECT_EQ(UeventBootstrap::DiscoverPartitionsAndVolumes(env, false), DiskManagerErrNo::E_OK);
+}
+
+/**
+ * @tc.name: CdcWholeDiskRetry_VolumeAbsent_TestCase_001
+ * @tc.desc: 车机：无分区整盘此前未建出卷（卷不存在）时，重复 add 补发现并挂载。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(UeventBootstrapTest, CdcWholeDiskRetry_VolumeAbsent_TestCase_001, TestSize.Level0)
+{
+    UeventEnv env = MakeUenv("add", 8, 0, "/devices/sda", "disk", "block", "sda");
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), CreateBlockDeviceNode(_, _, _, _))
+        .WillOnce(Return(E_OK))
+        .WillOnce(Return(E_OK));
+    ExpectCdcMbrNoPartTable();
+    EXPECT_CALL(DiskManager::GetInstance(), GetVolumeById(Eq("vol-8-0"), _)).WillOnce(Return(E_NON_EXIST));
+    ExpectIsPartitioningFalse(2);
+    ExpectCdcWholeDiskMounted();
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Check(_, _, true)).WillOnce(Return(E_OK));
+    EXPECT_EQ(UeventBootstrap::DiscoverPartitionsAndVolumes(env, false), DiskManagerErrNo::E_OK);
+}
+
+/**
+ * @tc.name: CdcWholeDiskRetry_CheckingNoRetry_TestCase_001
+ * @tc.desc: 车机：整盘卷处于 CHECKING 等非重试态时，重复 add 不重入发现与挂载。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(UeventBootstrapTest, CdcWholeDiskRetry_CheckingNoRetry_TestCase_001, TestSize.Level0)
+{
+    UeventEnv env = MakeUenv("add", 8, 0, "/devices/sda", "disk", "block", "sda");
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), CreateBlockDeviceNode(_, _, _, _)).WillOnce(Return(E_OK));
+    ExpectCdcMbrNoPartTable();
+    EXPECT_CALL(DiskManager::GetInstance(), GetVolumeById(Eq("vol-8-0"), _))
+        .WillOnce(Invoke([](const std::string &, VolumeExternal &out) {
+            out.SetState(CHECKING);
+            return E_OK;
+        }));
+    ExpectIsPartitioningFalse(1);
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadMetadata(_, _, _, _)).Times(0);
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Check(_, _, _)).Times(0);
+    EXPECT_CALL(DiskManager::GetInstance(), Mount(_, _)).Times(0);
+    EXPECT_EQ(UeventBootstrap::DiscoverPartitionsAndVolumes(env, false), DiskManagerErrNo::E_OK);
+}
+
+/**
+ * @tc.name: CdcDiskType_RegisterThenForgetOnAbandon_TestCase_001
+ * @tc.desc: 车机：发现前按已登记磁盘的类型登记 diskId；分区表无 DISK 行放弃该盘时删除登记。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(UeventBootstrapTest, CdcDiskType_RegisterThenForgetOnAbandon_TestCase_001, TestSize.Level0)
+{
+    ClearCdcDiskTypeCalls();
+    UeventEnv env = MakeUenv("add", 8, 0, "/devices/sda", "disk", "block", "sda");
+    EXPECT_CALL(DiskManager::GetInstance(), GetDiskTypeById(Eq("disk-8-0"), _))
+        .WillOnce(DoAll(SetArgReferee<1>(static_cast<int32_t>(DVR_USB)), Return(E_OK)));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), CreateBlockDeviceNode(_, _, _, _)).WillOnce(Return(E_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadPartitionTable(_, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(std::string("")), SetArgReferee<2>(0), Return(E_OK)));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), DestroyBlockDeviceNode(Eq("/dev/block/disk-8-0")))
+        .WillOnce(Return(E_OK));
+    EXPECT_NE(UeventBootstrap::DiscoverPartitionsAndVolumes(env, true), DiskManagerErrNo::E_OK);
+    const auto &notes = MockStorageDaemonAdapter::noteDiskTypeCalls_;
+    ASSERT_EQ(notes.size(), 1u);
+    EXPECT_EQ(notes[0].diskId, "disk-8-0");
+    EXPECT_EQ(notes[0].diskType, static_cast<int32_t>(DVR_USB));
+    EXPECT_TRUE(notes[0].devPath.empty());
+    EXPECT_EQ(MockStorageDaemonAdapter::forgetDiskTypeCalls_, std::vector<std::string>{"disk-8-0"});
+}
+
+/**
+ * @tc.name: CdcDiskType_FallbackToConfigFlag_TestCase_001
+ * @tc.desc: 车机：磁盘尚未登记到 DiskManager 时，按 disk_config 匹配结果（DVR_USB）登记类型。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(UeventBootstrapTest, CdcDiskType_FallbackToConfigFlag_TestCase_001, TestSize.Level0)
+{
+    ClearCdcDiskTypeCalls();
+    UeventBootstrap::diskConfigList_.push_back(DiskConfig("/devices/usb*", "dvr", DVR_USB));
+    UeventEnv env = MakeUenv("add", 8, 0, "/devices/usb/sda", "disk", "block", "sda");
+    EXPECT_CALL(DiskManager::GetInstance(), GetDiskTypeById(_, _)).WillOnce(Return(E_NON_EXIST));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), CreateBlockDeviceNode(_, _, _, _)).WillOnce(Return(E_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), ReadPartitionTable(_, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(std::string("")), SetArgReferee<2>(0), Return(E_OK)));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), DestroyBlockDeviceNode(_)).WillOnce(Return(E_OK));
+    EXPECT_NE(UeventBootstrap::DiscoverPartitionsAndVolumes(env, true), DiskManagerErrNo::E_OK);
+    const auto &notes = MockStorageDaemonAdapter::noteDiskTypeCalls_;
+    ASSERT_EQ(notes.size(), 1u);
+    EXPECT_EQ(notes[0].diskId, "disk-8-0");
+    EXPECT_EQ(notes[0].diskType, static_cast<int32_t>(DVR_USB));
+}
+
+/**
+ * @tc.name: CdcDiskType_ForgetOnRemove_TestCase_001
+ * @tc.desc: 车机：拔盘时磁盘节点销毁成功后删除该盘的类型登记。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(UeventBootstrapTest, CdcDiskType_ForgetOnRemove_TestCase_001, TestSize.Level0)
+{
+    ClearCdcDiskTypeCalls();
+    UeventEnv env = MakeUenv("remove", 8, 1);
+    EXPECT_CALL(DiskManager::GetInstance(), GetAllVolumes(_)).WillOnce(Return(E_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), DestroyBlockDeviceNode(_)).WillOnce(Return(E_OK));
+    EXPECT_CALL(DiskManager::GetInstance(), GetDiskById(_, _)).WillOnce(Return(-1));
+    EXPECT_CALL(DiskManager::GetInstance(), OnDiskDestroyed(_)).WillOnce(Return(E_OK));
+    EXPECT_EQ(UeventBootstrap::HandleDiskRemove(env), DiskManagerErrNo::E_OK);
+    EXPECT_EQ(MockStorageDaemonAdapter::forgetDiskTypeCalls_, std::vector<std::string>{"disk-8-1"});
+}
+
+/**
+ * @tc.name: CdcDiskType_KeepWhenDestroyFail_TestCase_001
+ * @tc.desc: 车机：磁盘节点销毁失败时盘仍在管理，保留类型登记。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(UeventBootstrapTest, CdcDiskType_KeepWhenDestroyFail_TestCase_001, TestSize.Level0)
+{
+    ClearCdcDiskTypeCalls();
+    UeventEnv env = MakeUenv("remove", 8, 1);
+    EXPECT_CALL(DiskManager::GetInstance(), GetAllVolumes(_)).WillOnce(Return(E_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), DestroyBlockDeviceNode(_)).WillOnce(Return(-1));
+    EXPECT_NE(UeventBootstrap::HandleDiskRemove(env), DiskManagerErrNo::E_OK);
+    EXPECT_TRUE(MockStorageDaemonAdapter::forgetDiskTypeCalls_.empty());
+}
+
+/**
+ * @tc.name: CdcHandleBlockDiskUevent_Dispatch_TestCase_001
+ * @tc.desc: 车机：remove 分发到 HandleDiskRemove 并透传其结果；未知 action 直接返回 E_OK，不进入发现流程。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(UeventBootstrapTest, CdcHandleBlockDiskUevent_Dispatch_TestCase_001, TestSize.Level0)
+{
+    EXPECT_CALL(DiskManager::GetInstance(), GetAllVolumes(_)).WillOnce(Return(E_OK));
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), DestroyBlockDeviceNode(_)).WillOnce(Return(-1));
+    EXPECT_EQ(UeventBootstrap::HandleBlockDiskUevent(MakeUenv("remove", 8, 1)),
+              DiskManagerErrNo::E_DESTROY_DEVICE_NODE);
+    EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), CreateBlockDeviceNode(_, _, _, _)).Times(0);
+    EXPECT_EQ(UeventBootstrap::HandleBlockDiskUevent(MakeUenv("online", 8, 1)), DiskManagerErrNo::E_OK);
+}
+#endif
 
 /**
  * @tc.name: WholeDiskMbrNoFsAbnormalPublish_TestCase_001

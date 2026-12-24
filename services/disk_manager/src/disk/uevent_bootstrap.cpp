@@ -36,6 +36,9 @@
 
 #include <cctype>
 #include <cerrno>
+#ifdef CDC_STORAGE
+#include <chrono>
+#endif
 #include <cinttypes>
 #include <cstdint>
 #include <cstdlib>
@@ -218,6 +221,18 @@ int32_t ResolveInitialDiskFlag(const UeventEnv &env)
     return LegacyDiskFlagFromDevPath(env);
 }
 
+#ifdef CDC_STORAGE
+int32_t ResolveDiskTypeForEnv(const std::string &diskId, const UeventEnv &env)
+{
+    int32_t diskType = DISK_TYPE_UNKNOWN;
+    if (DiskManager::GetInstance().GetDiskTypeById(diskId, diskType) != DiskManagerErrNo::E_OK) {
+        diskType = ResolveInitialDiskFlag(env);
+    }
+    StorageDaemonAdapter::GetInstance().NoteDiskType(diskId, diskType);
+    return diskType;
+}
+#endif
+
 void DestroyALLVolume(const std::string &diskId)
 {
     LOGI("DestroyALLVolume enter diskId=%{public}s", diskId.c_str());
@@ -264,6 +279,9 @@ int32_t DestroyALLDisk(const std::string &diskId)
         LOGE("DestroyBlockDeviceNode failed, ret=%{public}d", ret);
         return DiskManagerErrNo::E_DESTROY_DEVICE_NODE;
     }
+#ifdef CDC_STORAGE
+    StorageDaemonAdapter::GetInstance().ForgetDiskType(diskId);
+#endif
 
     Disk diskSnap;
     const bool hadDisk = DiskManager::GetInstance().GetDiskById(diskId, diskSnap) == DiskManagerErrNo::E_OK;
@@ -317,6 +335,9 @@ int32_t BuildAndSyncPartitions(const UeventEnv &env,
                                bool &isUserData,
                                std::string &tableType)
 {
+#ifdef CDC_STORAGE
+    (void)ResolveDiskTypeForEnv(diskId, env);
+#endif
     int32_t err = StorageDaemonAdapter::GetInstance().CreateBlockDeviceNode(
         diskDevPath, K_DISK_BLOCK_DEVICE_NODE_MODE, static_cast<int32_t>(env.major), static_cast<int32_t>(env.minor));
     if (err != ERR_OK) {
@@ -339,6 +360,9 @@ int32_t BuildAndSyncPartitions(const UeventEnv &env,
         LOGE("GetDiskSize failed or size too small (size=%{public}" PRIu64 "), abandon disk=%{public}s",
                 diskSize, diskId.c_str());
         (void)StorageDaemonAdapter::GetInstance().DestroyBlockDeviceNode(diskDevPath);
+#ifdef CDC_STORAGE
+        StorageDaemonAdapter::GetInstance().ForgetDiskType(diskId);
+#endif
         return err;
     }
     std::vector<std::string> lines = SplitRawDumpToLines(rawDump);
@@ -365,6 +389,9 @@ int32_t BuildAndSyncPartitions(const UeventEnv &env,
     if (!hasDiskLine && env.major != DISK_CD_MAJOR) {
         LOGE("ReadPartitionTable output has no DISK line, abandon disk=%{public}s", diskId.c_str());
         (void)StorageDaemonAdapter::GetInstance().DestroyBlockDeviceNode(diskDevPath);
+#ifdef CDC_STORAGE
+        StorageDaemonAdapter::GetInstance().ForgetDiskType(diskId);
+#endif
         return DiskManagerErrNo::DISK_MGR_ERR;
     }
     (void)DiskManager::GetInstance().ReplacePartitionsForDisk(diskId, parts);
@@ -424,6 +451,9 @@ void UpsertDiskAndPublishEvent(const UeventEnv &env,
          GetAnonyString(diskForEvent.GetSerialNumber()).c_str(), diskForEvent.GetBusnum(),
          diskForEvent.GetDevAddress(), diskForEvent.GetExtraInfo().c_str());
     diskForEvent.RefreshClassificationFromSysfs(env.sysPath, blockInfo.rotational);
+#ifdef CDC_STORAGE
+    StorageDaemonAdapter::GetInstance().NoteDiskType(diskId, diskForEvent.GetDiskType());
+#endif
     CommonEventPublisher::PublishDiskChange(DiskEventKind::MOUNTED, diskForEvent);
     (void)DiskManager::GetInstance().OnDiskCreated(diskForEvent);
 }
@@ -756,6 +786,25 @@ void DiscoverWholeDiskVolume(const UeventEnv &env, const std::string &diskId, bo
     MountDiscoveredVolume(volId, diskId, false, uuid, type);
 }
 
+#ifdef CDC_STORAGE
+/** 整盘卷不存在，或处于 Mount 允许重试的状态：未挂载、DAMAGED、格式化失败。已挂载不重入。 */
+bool ShouldRetryWholeDiskMount(unsigned int major, unsigned int minor)
+{
+    const std::string volId = VolIdFromDev(makedev(major, minor));
+    VolumeExternal vol;
+    if (DiskManager::GetInstance().GetVolumeById(volId, vol) != E_OK) {
+        LOGI("ShouldRetryWholeDiskMount volId=%{public}s absent, retry mount", volId.c_str());
+        return true;
+    }
+    const int32_t state = vol.GetState();
+    const bool retry = state == VolumeState::UNMOUNTED || state == VolumeState::DAMAGED ||
+                       state == VolumeState::FORMAT_FINISH_FAIL;
+    LOGI("ShouldRetryWholeDiskMount volId=%{public}s state=%{public}d retry=%{public}d", volId.c_str(), state,
+         static_cast<int>(retry));
+    return retry;
+}
+#endif
+
 void HandleAddCD(const UeventEnv &env, const std::string &diskId, CdromState state)
 {
     LOGI("HandleAddCD CD exists");
@@ -972,6 +1021,34 @@ bool ContainsPartition(const std::vector<PartitionRecord> &list, const Partition
     return std::any_of(list.begin(), list.end(),
                        [&](const PartitionRecord &r) { return PartitionKeyEqual(r, target); });
 }
+
+#ifdef CDC_STORAGE
+constexpr int64_t UEVENT_HANDLE_TIMEOUT_MS = 30 * 1000;
+
+void ReportUeventHandleTimeout(const UeventEnv &env, std::chrono::steady_clock::time_point start, int32_t ret)
+{
+    const int64_t costMs = static_cast<int64_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
+    if (costMs < UEVENT_HANDLE_TIMEOUT_MS) {
+        return;
+    }
+    int32_t stage = DFX_STAGE_MOUNT;
+    std::string funcName = "UeventBootstrap::HandleDiskAdd";
+    if (env.action == "remove") {
+        stage = DFX_STAGE_UNMOUNT;
+        funcName = "UeventBootstrap::HandleDiskRemove";
+    } else if (env.action == "change") {
+        funcName = "UeventBootstrap::HandleDiskChange";
+    }
+    const std::string diskId = DiskIdFrom(env.major, env.minor);
+    LOGE("%{public}s cost=%{public}" PRId64 "ms exceed threshold, diskId=%{public}s, action=%{public}s, "
+        "ret=%{public}d", funcName.c_str(), costMs, diskId.c_str(), env.action.c_str(), ret);
+    VolumeReportInfo info;
+    info.WithDiskId(diskId).WithDevPath(BlockPathForId(diskId));
+    info.extra = "action=" + env.action + ",costMs=" + std::to_string(costMs) + ",ret=" + std::to_string(ret);
+    DiskManagerRadar::GetInstance().ReportBehavior(funcName, stage, "TIMEOUT", info, ret);
+}
+#endif
 } // namespace
 
 void UeventBootstrap::ComputePartitionDiff(const std::string &diskId,
@@ -1027,6 +1104,9 @@ int32_t UeventBootstrap::OnBlockDiskUevent(const std::string &rawUeventMsg)
 
     LogUeventEnvForHandler("OnBlockDiskUevent", env);
 
+#ifdef CDC_STORAGE
+    return HandleBlockDiskUevent(env);
+#else
     switch (ActionHashRuntime(env.action)) {
         case ActionHash("remove"):
             return HandleDiskRemove(env);
@@ -1038,7 +1118,32 @@ int32_t UeventBootstrap::OnBlockDiskUevent(const std::string &rawUeventMsg)
             LOGI("OnBlockDiskUevent action=%{public}s ignored", env.action.c_str());
             return DiskManagerErrNo::E_OK;
     }
+#endif
 }
+
+#ifdef CDC_STORAGE
+int32_t UeventBootstrap::HandleBlockDiskUevent(const UeventEnv &env)
+{
+    const auto start = std::chrono::steady_clock::now();
+    int32_t ret = DiskManagerErrNo::E_OK;
+    switch (ActionHashRuntime(env.action)) {
+        case ActionHash("remove"):
+            ret = HandleDiskRemove(env);
+            break;
+        case ActionHash("add"):
+            ret = HandleDiskAdd(env);
+            break;
+        case ActionHash("change"):
+            ret = HandleDiskChange(env);
+            break;
+        default:
+            LOGI("OnBlockDiskUevent action=%{public}s ignored", env.action.c_str());
+            return DiskManagerErrNo::E_OK;
+    }
+    ReportUeventHandleTimeout(env, start, ret);
+    return ret;
+}
+#endif
 
 int32_t UeventBootstrap::HandleDiskRemove(const UeventEnv &env)
 {
@@ -1120,9 +1225,17 @@ int32_t UeventBootstrap::DiscoverPartitionsAndVolumes(const UeventEnv &env, bool
         DiscoverSinglePartitionVolume(env, diskId, p, isUserData);
     }
 
+#ifdef CDC_STORAGE
+    // 车机：无分区整盘在未挂载时补发现并挂载,已挂载不重入。
+    if (parts.empty() &&
+        (publishNewDiskEvent || !removedParts.empty() || ShouldRetryWholeDiskMount(env.major, env.minor))) {
+        DiscoverWholeDiskVolume(env, diskId, isUserData, tableType);
+    }
+#else
     if (parts.empty() && (publishNewDiskEvent || !removedParts.empty())) {
         DiscoverWholeDiskVolume(env, diskId, isUserData, tableType);
     }
+#endif
 
     return DiskManagerErrNo::E_OK;
 }

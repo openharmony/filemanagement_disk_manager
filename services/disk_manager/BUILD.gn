@@ -82,6 +82,10 @@ ohos_shared_library("disk_manager_server") {
 
   if (car_device_enable) {
     defines += [ "CDC_STORAGE" ]
+    sources += [
+      "src/cdc/usb_hub_ctl.cpp",
+      "src/cdc/usbd_cdc_client.cpp",
+    ]
   }
 
   if (pc_device_enable) {

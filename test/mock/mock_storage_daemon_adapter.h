@@ -92,6 +92,24 @@ public:
          std::vector<std::string> &fileList, bool &hasMore));
     MOCK_METHOD(int32_t, GetDiskPowerCycleCount, (const std::string &devName, uint64_t &powerCycleCount));
     MOCK_METHOD(int32_t, GetDiskPowerOnHours, (const std::string &devName, uint64_t &powerOnHours));
+#ifdef CDC_STORAGE
+    struct NoteDiskTypeCall {
+        std::string diskId;
+        int32_t diskType;
+        std::string devPath;
+    };
+    void NoteDiskType(const std::string &diskId, int32_t diskType, const std::string &devPath = "")
+    {
+        noteDiskTypeCalls_.push_back({diskId, diskType, devPath});
+    }
+    void ForgetDiskType(const std::string &diskId)
+    {
+        forgetDiskTypeCalls_.push_back(diskId);
+    }
+    // 手写桩只追加记录，断言前由用例自行 clear
+    static inline std::vector<NoteDiskTypeCall> noteDiskTypeCalls_;
+    static inline std::vector<std::string> forgetDiskTypeCalls_;
+#endif
 
     static MockStorageDaemonAdapter *mockInstance_;
 };
