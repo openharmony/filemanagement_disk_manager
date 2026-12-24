@@ -54,8 +54,8 @@ typedef enum VolumeManager_ErrorCode {
     VOLUME_MANAGER_INVALID_ARG = 401,
     /** IPC connection failed. */
     VOLUME_MANAGER_IPC_FAILED = 13600001,
-    /** The file system is not supported. */
-    VOLUME_MANAGER_NOT_SUPPORTED_FS = 13600002,
+    /** The operation is not supported. */
+    VOLUME_MANAGER_NOT_SUPPORTED = 13600002,
     /** The unmount operation failed. */
     VOLUME_MANAGER_UNMOUNT_FAILED = 13600004,
     /** The volume state is incorrect. */
@@ -68,6 +68,8 @@ typedef enum VolumeManager_ErrorCode {
     VOLUME_MANAGER_EMPTY_DISC = 13600024,
     /** The erase operation failed. */
     VOLUME_MANAGER_ERASE_FAILED = 13600026,
+    /** The disc type is not supported. */
+    VOLUME_MANAGER_DISC_TYPE_NOT_SUPPORTED = 13601831,
     /** The burn operation failed. */
     VOLUME_MANAGER_BURN_FAILED = 13600028,
     /** A file exceeds the 4GB limit. */

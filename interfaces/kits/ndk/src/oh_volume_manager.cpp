@@ -46,7 +46,6 @@ constexpr int32_t VOLUME_STATE_CHECKING = 1;
 constexpr int32_t VOLUME_STATE_MOUNTED = 2;
 constexpr int32_t VOLUME_STATE_EJECTING = 3;
 constexpr int32_t VOLUME_STATE_BUSY = 4;
-constexpr int32_t DISC_CLOSE_STATUS_COMPLETE = 2;
 #ifdef PC_CAPABILITY_ENABLE
 constexpr int32_t BURN_PROGRESS_POLL_INTERVAL_MS = 500;
 constexpr int32_t BURN_RAW_WRITE_DONE = 100;
@@ -60,7 +59,6 @@ constexpr uint32_t BURN_PROGRESS_FINISH_MIN_STEPS = 10;
 constexpr uint32_t BURN_PROGRESS_FINISH_MAX_STEPS = 40;
 constexpr int32_t VERIFY_PROGRESS_CD_DURATION_MS = 5 * 60 * 1000;
 constexpr int32_t VERIFY_PROGRESS_DVD_DURATION_MS = 10 * 60 * 1000;
-constexpr int32_t VERIFY_PROGRESS_BD_DURATION_MS = 20 * 60 * 1000;
 #endif
 
 const std::unordered_map<int32_t, VolumeManager_ErrorCode> g_errCodeTable {
@@ -69,7 +67,7 @@ const std::unordered_map<int32_t, VolumeManager_ErrorCode> g_errCodeTable {
     { OHOS::DiskManager::E_SYS_APP_PERMISSION_DENIED,  VOLUME_MANAGER_PERMISSION_DENIED },
     { OHOS::DiskManager::E_PARAMS_INVALID,             VOLUME_MANAGER_INVALID_INPUT },
     { OHOS::DiskManager::E_NON_EXIST,                  VOLUME_MANAGER_NO_SUCH_OBJECT },
-    { OHOS::DiskManager::E_NOT_SUPPORT,                VOLUME_MANAGER_NOT_SUPPORTED_FS },
+    { OHOS::DiskManager::E_NOT_SUPPORT,                VOLUME_MANAGER_NOT_SUPPORTED },
     { OHOS::DiskManager::E_VOL_STATE,                  VOLUME_MANAGER_INCORRECT_STATE },
     { OHOS::E_VOL_UMOUNT_ERR,                          VOLUME_MANAGER_UNMOUNT_FAILED },
     { OHOS::DiskManager::E_SA_IS_NULLPTR,              VOLUME_MANAGER_IPC_FAILED },
@@ -81,6 +79,7 @@ const std::unordered_map<int32_t, VolumeManager_ErrorCode> g_errCodeTable {
     { OHOS::DiskManager::E_DEATH_RECIPIENT_IS_NULLPTR, VOLUME_MANAGER_IPC_FAILED },
     { OHOS::DiskManager::E_EMPTY_DISC,                 VOLUME_MANAGER_EMPTY_DISC },
     { OHOS::DiskManager::E_ERASE_FAILED,               VOLUME_MANAGER_ERASE_FAILED },
+    { OHOS::DiskManager::E_DISC_TYPE_NOT_SUPPORTED,    VOLUME_MANAGER_DISC_TYPE_NOT_SUPPORTED },
     { OHOS::DiskManager::E_BURN_FAILED,                VOLUME_MANAGER_BURN_FAILED },
     { OHOS::DiskManager::E_FILE_TOO_LARGE,             VOLUME_MANAGER_FILE_TOO_LARGE },
     { OHOS::DiskManager::E_BURN_NOSPC,                 VOLUME_MANAGER_INSUFFICIENT_SPACE },
@@ -190,7 +189,11 @@ std::string AssembleOpticalDiscInfo(const std::string &extraInfo)
     if (oddInfo.contains("DISC_STATE") && oddInfo["DISC_STATE"].is_number_integer()) {
         opticalInfo["IsEmptyDisc"] = (oddInfo["DISC_STATE"].get<int32_t>() == 1);
     }
-    opticalInfo["DiscCloseStatus"] = DISC_CLOSE_STATUS_COMPLETE;
+    if (oddInfo.contains("DISC_CLOSE_STATUS") && oddInfo["DISC_CLOSE_STATUS"].is_number_integer()) {
+        opticalInfo["DiscCloseStatus"] = oddInfo["DISC_CLOSE_STATUS"].get<int32_t>();
+        LOGI("AssembleOpticalDiscInfo DiscCloseStatus=%{public}d",
+            opticalInfo["DiscCloseStatus"].get<int32_t>());
+    }
     if (oddInfo.contains("UDF_REV") && oddInfo["UDF_REV"].is_string()) {
         opticalInfo["FsVersion"] = oddInfo["UDF_REV"].get<std::string>();
     }
@@ -304,7 +307,6 @@ struct BurnProgressState {
     bool verifyEnabled = false;
     bool verifying = false;
     std::chrono::steady_clock::time_point verifyStart;
-    uint32_t verifyBase = 0;
     int32_t verifyDurationMs = 0;
 };
 
@@ -344,18 +346,17 @@ uint32_t ComputeVerifyProgress(BurnProgressState &state,
     if (!state.verifying) {
         state.verifying = true;
         state.verifyStart = now;
-        state.verifyBase = state.displayed;
+        state.displayed = 0;
     }
-    uint32_t add = BURN_PROGRESS_MAX_BEFORE_DONE;
+    uint32_t value = BURN_PROGRESS_MAX_BEFORE_DONE;
     if (state.verifyDurationMs > 0) {
         int64_t elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
             now - state.verifyStart).count();
-        add = static_cast<uint32_t>(std::min<int64_t>(
+        value = static_cast<uint32_t>(std::min<int64_t>(
             elapsedMs * static_cast<int64_t>(BURN_PROGRESS_MAX_BEFORE_DONE) /
                 state.verifyDurationMs,
             static_cast<int64_t>(BURN_PROGRESS_MAX_BEFORE_DONE)));
     }
-    uint32_t value = std::min(state.verifyBase + add, BURN_PROGRESS_MAX_BEFORE_DONE);
     state.displayed = std::max(state.displayed, value);
     return state.displayed;
 }
@@ -480,13 +481,10 @@ bool GetOpticalDiscType(const std::string &volumeId, std::string &discType)
     return false;
 }
 
-void SelectBurnPhases(const std::string &volumeId, bool isIso,
+void SelectBurnPhases(const std::string &discType, bool isIso,
     const BurnPhase *&phases, size_t &phaseCount, int32_t &verifyDurationMs)
 {
-    std::string discType;
-    bool hasDiscType = GetOpticalDiscType(volumeId, discType);
-    bool isCd = hasDiscType && discType.find("CD") != std::string::npos;
-    bool isBd = hasDiscType && discType.find("BD") != std::string::npos;
+    bool isCd = !discType.empty() && discType.find("CD") != std::string::npos;
 
     phases = DVD_BURN_PHASES;
     phaseCount = sizeof(DVD_BURN_PHASES) / sizeof(DVD_BURN_PHASES[0]);
@@ -500,10 +498,26 @@ void SelectBurnPhases(const std::string &volumeId, bool isIso,
         phases = DVD_ISO_BURN_PHASES;
         phaseCount = sizeof(DVD_ISO_BURN_PHASES) / sizeof(DVD_ISO_BURN_PHASES[0]);
     }
-    verifyDurationMs = isCd ? VERIFY_PROGRESS_CD_DURATION_MS :
-        (isBd ? VERIFY_PROGRESS_BD_DURATION_MS : VERIFY_PROGRESS_DVD_DURATION_MS);
-    LOGD("SelectBurnPhases isCd=%{public}d, isBd=%{public}d, isIso=%{public}d",
-        static_cast<int32_t>(isCd), static_cast<int32_t>(isBd), static_cast<int32_t>(isIso));
+    verifyDurationMs = isCd ? VERIFY_PROGRESS_CD_DURATION_MS : VERIFY_PROGRESS_DVD_DURATION_MS;
+}
+
+int32_t QueryRawProgress(const std::string &volumeIdStr, bool &queryFailureLogged)
+{
+    int32_t rawProgress = -1;
+    int32_t ret = OHOS::DiskManager::DiskManagerClient::GetInstance().GetVolumeOpProcess(
+        volumeIdStr, rawProgress);
+    if (ret == OHOS::DiskManager::E_OK) {
+        queryFailureLogged = false;
+        if (rawProgress > BURN_RAW_VERIFY_STAGE) {
+            rawProgress = BURN_RAW_VERIFY_STAGE;
+        }
+        return rawProgress;
+    }
+    if (!queryFailureLogged) {
+        LOGW("GetVolumeOpProcess failed, err=%{public}d, fallback to time-based", ret);
+        queryFailureLogged = true;
+    }
+    return -1;
 }
 
 void PollBurnProgress(std::future<int32_t> &future, const std::string &volumeIdStr,
@@ -513,24 +527,17 @@ void PollBurnProgress(std::future<int32_t> &future, const std::string &volumeIdS
     bool queryFailureLogged = false;
     while (future.wait_for(std::chrono::milliseconds(BURN_PROGRESS_POLL_INTERVAL_MS)) !=
         std::future_status::ready) {
-        int32_t rawProgress = -1;
-        int32_t ret = OHOS::DiskManager::DiskManagerClient::GetInstance().GetVolumeOpProcess(
-            volumeIdStr, rawProgress);
-        if (ret == OHOS::DiskManager::E_OK) {
-            queryFailureLogged = false;
-            if (rawProgress > BURN_RAW_VERIFY_STAGE) {
-                rawProgress = BURN_RAW_VERIFY_STAGE;
-            }
-        } else {
-            rawProgress = -1;
-            if (!queryFailureLogged) {
-                LOGW("GetVolumeOpProcess failed, err=%{public}d, fallback to time-based", ret);
-                queryFailureLogged = true;
-            }
-        }
+        int32_t rawProgress = progress.verifying ? -1 :
+            QueryRawProgress(volumeIdStr, queryFailureLogged);
 
+        bool wasVerifying = progress.verifying;
         uint32_t currentProgress = ComputeBurnProgress(progress, rawProgress,
             std::chrono::steady_clock::now());
+        if (!wasVerifying && progress.verifying) {
+            lastReportedProgress = 0;
+            callback(0);
+            continue;
+        }
         if (currentProgress > lastReportedProgress) {
             lastReportedProgress = currentProgress;
             callback(currentProgress);
@@ -693,7 +700,7 @@ VolumeManager_ErrorCode OH_VolumeManager_Burn(const char *volumeId,
 {
 #ifndef PC_CAPABILITY_ENABLE
     LOGE("Burn not supported on non-PC");
-    return VOLUME_MANAGER_NOT_SUPPORTED_FS;
+    return VOLUME_MANAGER_NOT_SUPPORTED;
 #else
     if (volumeId == nullptr || callback == nullptr) {
         LOGE("Burn invalid param");
@@ -701,6 +708,11 @@ VolumeManager_ErrorCode OH_VolumeManager_Burn(const char *volumeId,
     }
 
     std::string volumeIdStr(volumeId);
+    std::string discType;
+    if (GetOpticalDiscType(volumeIdStr, discType) && discType.find("BD") != std::string::npos) {
+        LOGE("Burn not supported for BD disc, discType=%{public}s", discType.c_str());
+        return VOLUME_MANAGER_DISC_TYPE_NOT_SUPPORTED;
+    }
     std::string burnOptions = BuildNdkBurnOptions(option);
 
     callback(0);
@@ -708,7 +720,7 @@ VolumeManager_ErrorCode OH_VolumeManager_Burn(const char *volumeId,
     const BurnPhase *phases = nullptr;
     size_t phaseCount = 0;
     int32_t verifyDurationMs = 0;
-    SelectBurnPhases(volumeIdStr, option.isIsoImage, phases, phaseCount, verifyDurationMs);
+    SelectBurnPhases(discType, option.isIsoImage, phases, phaseCount, verifyDurationMs);
 
     auto future = std::async(std::launch::async, [&volumeIdStr, &burnOptions]() {
         return OHOS::DiskManager::DiskManagerClient::GetInstance().Burn(volumeIdStr, burnOptions);
@@ -736,7 +748,7 @@ VolumeManager_ErrorCode OH_VolumeManager_Erase(const char *volumeId)
 {
 #ifndef PC_CAPABILITY_ENABLE
     LOGE("Erase not supported on non-PC");
-    return VOLUME_MANAGER_NOT_SUPPORTED_FS;
+    return VOLUME_MANAGER_NOT_SUPPORTED;
 #else
     if (volumeId == nullptr) {
         LOGE("Erase invalid param");

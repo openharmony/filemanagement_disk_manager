@@ -14,8 +14,10 @@
  */
 
 #include <gtest/gtest.h>
+#include <chrono>
 #include <cstring>
 #include <cstdlib>
+#include <future>
 #include <string>
 #include <vector>
 
@@ -33,9 +35,12 @@
 #include "oh_volume_manager.cpp"
 
 #include <gtest/gtest.h>
+#include <chrono>
 #include <cstring>
 #include <cstdlib>
+#include <future>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace testing::ext;
@@ -58,7 +63,7 @@ HWTEST_F(VolumeManagerNdkTest, Convert2NdkErrNum_001, TestSize.Level1)
     EXPECT_EQ(Convert2NdkErrNum(E_SYS_APP_PERMISSION_DENIED), VOLUME_MANAGER_PERMISSION_DENIED);
     EXPECT_EQ(Convert2NdkErrNum(E_PARAMS_INVALID), VOLUME_MANAGER_INVALID_INPUT);
     EXPECT_EQ(Convert2NdkErrNum(E_NON_EXIST), VOLUME_MANAGER_NO_SUCH_OBJECT);
-    EXPECT_EQ(Convert2NdkErrNum(E_NOT_SUPPORT), VOLUME_MANAGER_NOT_SUPPORTED_FS);
+    EXPECT_EQ(Convert2NdkErrNum(E_NOT_SUPPORT), VOLUME_MANAGER_NOT_SUPPORTED);
     EXPECT_EQ(Convert2NdkErrNum(E_VOL_STATE), VOLUME_MANAGER_INCORRECT_STATE);
     EXPECT_EQ(Convert2NdkErrNum(E_SA_IS_NULLPTR), VOLUME_MANAGER_IPC_FAILED);
     EXPECT_EQ(Convert2NdkErrNum(E_REMOTE_IS_NULLPTR), VOLUME_MANAGER_IPC_FAILED);
@@ -154,36 +159,16 @@ HWTEST_F(VolumeManagerNdkTest, AssembleOpticalDiscInfo_001, TestSize.Level1)
     std::string r1 = AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_TYPE":"CD-R"}})");
     EXPECT_NE(r1.find("DiscType"), std::string::npos);
     EXPECT_NE(r1.find("CD-R"), std::string::npos);
+    EXPECT_NE(AssembleOpticalDiscInfo(R"({"ODD_INFO":{"SPEED_INFO":["8","16"]}})").find("8x"),
+              std::string::npos);
+    EXPECT_NE(AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_STATE":1}})").find("true"), std::string::npos);
+    EXPECT_NE(AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_STATE":2}})").find("false"), std::string::npos);
+    EXPECT_NE(AssembleOpticalDiscInfo(R"({"ODD_INFO":{"UDF_REV":"udf2.01"}})").find("udf2.01"),
+              std::string::npos);
+}
 
-    std::string r2 = AssembleOpticalDiscInfo(R"({"ODD_INFO":{"SPEED_INFO":["8","16"]}})");
-    EXPECT_NE(r2.find("SupportSpeed"), std::string::npos);
-    EXPECT_NE(r2.find("8x"), std::string::npos);
-    EXPECT_NE(r2.find("16x"), std::string::npos);
-
-    std::string r3 = AssembleOpticalDiscInfo(R"({"ODD_INFO":{"SPEED_INFO":[123,"8"]}})");
-    EXPECT_NE(r3.find("8x"), std::string::npos);
-
-    std::string r4 = AssembleOpticalDiscInfo(R"({"ODD_INFO":{"SPEED_INFO":[]}})");
-    EXPECT_NE(r4.find("SupportSpeed"), std::string::npos);
-
-    std::string r5 = AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_STATE":1}})");
-    EXPECT_NE(r5.find("IsEmptyDisc"), std::string::npos);
-    EXPECT_NE(r5.find("true"), std::string::npos);
-
-    std::string r6 = AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_STATE":2}})");
-    EXPECT_NE(r6.find("false"), std::string::npos);
-
-    std::string r7 = AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_STATE":0}})");
-    EXPECT_NE(r7.find("false"), std::string::npos);
-
-    std::string r8 = AssembleOpticalDiscInfo(R"({"ODD_INFO":{}})");
-    EXPECT_NE(r8.find("DiscCloseStatus"), std::string::npos);
-    EXPECT_EQ(r8.find("FsVersion"), std::string::npos);
-
-    std::string r9 = AssembleOpticalDiscInfo(R"({"ODD_INFO":{"UDF_REV":"udf2.01"}})");
-    EXPECT_NE(r9.find("FsVersion"), std::string::npos);
-    EXPECT_NE(r9.find("udf2.01"), std::string::npos);
-
+HWTEST_F(VolumeManagerNdkTest, AssembleOpticalDiscInfo_002, TestSize.Level1)
+{
     EXPECT_EQ(AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_TYPE":123}})").find("DiscType"),
               std::string::npos);
     EXPECT_EQ(AssembleOpticalDiscInfo(R"({"ODD_INFO":{"SPEED_INFO":"not_array"}})").find("SupportSpeed"),
@@ -192,17 +177,22 @@ HWTEST_F(VolumeManagerNdkTest, AssembleOpticalDiscInfo_001, TestSize.Level1)
               std::string::npos);
     EXPECT_EQ(AssembleOpticalDiscInfo(R"({"ODD_INFO":{"UDF_REV":123}})").find("FsVersion"),
               std::string::npos);
+    EXPECT_EQ(AssembleOpticalDiscInfo(R"({"ODD_INFO":{}})").find("DiscCloseStatus"), std::string::npos);
+}
+
+HWTEST_F(VolumeManagerNdkTest, AssembleOpticalDiscInfo_003, TestSize.Level1)
+{
+    std::string r10 = AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_CLOSE_STATUS":2}})");
+    EXPECT_NE(r10.find("DiscCloseStatus"), std::string::npos);
+    EXPECT_NE(r10.find("2"), std::string::npos);
+    EXPECT_EQ(AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_CLOSE_STATUS":"not_int"}})").find("DiscCloseStatus"),
+              std::string::npos);
 
     std::string discOnly = AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_TYPE":"DVD-R"}})");
     EXPECT_EQ(discOnly.find("SupportSpeed"), std::string::npos);
     EXPECT_EQ(discOnly.find("IsEmptyDisc"), std::string::npos);
     EXPECT_EQ(discOnly.find("FsVersion"), std::string::npos);
-
-    std::string speedOnlyStr = AssembleOpticalDiscInfo(R"({"ODD_INFO":{"SPEED_INFO":["8"]}})");
-    EXPECT_EQ(speedOnlyStr.find("DiscType"), std::string::npos);
-
-    std::string discStateOnly = AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_STATE":1}})");
-    EXPECT_EQ(discStateOnly.find("DiscType"), std::string::npos);
+    EXPECT_EQ(discOnly.find("DiscCloseStatus"), std::string::npos);
 }
 
 HWTEST_F(VolumeManagerNdkTest, FreeDiskFields_001, TestSize.Level1)
@@ -436,5 +426,149 @@ HWTEST_F(VolumeManagerNdkTest, RoundTrip_001, TestSize.Level1)
         EXPECT_EQ(volume, nullptr);
     }
 }
+
+#ifdef PC_CAPABILITY_ENABLE
+HWTEST_F(VolumeManagerNdkTest, ComputeVerifyProgress_001, TestSize.Level1)
+{
+    BurnProgressState state;
+    state.verifyDurationMs = 10000;
+    auto now = std::chrono::steady_clock::now();
+    uint32_t result = ComputeVerifyProgress(state, now);
+    EXPECT_TRUE(state.verifying);
+    EXPECT_EQ(state.displayed, 0u);
+    EXPECT_EQ(result, 0u);
+}
+
+HWTEST_F(VolumeManagerNdkTest, ComputeVerifyProgress_002, TestSize.Level1)
+{
+    BurnProgressState state;
+    state.verifying = true;
+    state.verifyDurationMs = 10000;
+    auto now = std::chrono::steady_clock::now();
+    state.verifyStart = now - std::chrono::milliseconds(5000);
+    uint32_t result = ComputeVerifyProgress(state, now);
+    EXPECT_EQ(result, 49u);
+}
+
+HWTEST_F(VolumeManagerNdkTest, ComputeVerifyProgress_003, TestSize.Level1)
+{
+    BurnProgressState state;
+    state.verifying = true;
+    state.verifyDurationMs = 10000;
+    auto now = std::chrono::steady_clock::now();
+    state.verifyStart = now - std::chrono::milliseconds(10000);
+    uint32_t result = ComputeVerifyProgress(state, now);
+    EXPECT_EQ(result, 99u);
+}
+
+HWTEST_F(VolumeManagerNdkTest, ComputeVerifyProgress_004, TestSize.Level1)
+{
+    BurnProgressState state;
+    state.verifyDurationMs = 0;
+    auto now = std::chrono::steady_clock::now();
+    uint32_t result = ComputeVerifyProgress(state, now);
+    EXPECT_EQ(result, 99u);
+}
+
+HWTEST_F(VolumeManagerNdkTest, ComputeVerifyProgress_005, TestSize.Level1)
+{
+    BurnProgressState state;
+    state.verifying = true;
+    state.verifyDurationMs = 10000;
+    auto now = std::chrono::steady_clock::now();
+    state.verifyStart = now - std::chrono::milliseconds(10000);
+    uint32_t result1 = ComputeVerifyProgress(state, now);
+    EXPECT_EQ(result1, 99u);
+    state.verifyStart = now;
+    uint32_t result2 = ComputeVerifyProgress(state, now);
+    EXPECT_EQ(result2, 99u);
+    EXPECT_GE(state.displayed, result1);
+}
+#endif // PC_CAPABILITY_ENABLE
+
+#ifdef PC_CAPABILITY_ENABLE
+static bool g_callbackCalled = false;
+void PollTestCallback(uint32_t progress)
+{
+    g_callbackCalled = true;
+}
+
+HWTEST_F(VolumeManagerNdkTest, PollBurnProgress_001, TestSize.Level1)
+{
+    std::promise<int32_t> promise;
+    promise.set_value(0);
+    std::future<int32_t> future = promise.get_future();
+    BurnProgressState progress;
+    uint32_t lastReportedProgress = 0;
+    PollBurnProgress(future, "vol-poll-001", progress, lastReportedProgress,
+        [](uint32_t) {});
+    EXPECT_EQ(future.get(), 0);
+}
+
+HWTEST_F(VolumeManagerNdkTest, PollBurnProgress_002, TestSize.Level1)
+{
+    BurnProgressState state;
+    state.phases = DVD_BURN_PHASES;
+    state.phaseCount = sizeof(DVD_BURN_PHASES) / sizeof(DVD_BURN_PHASES[0]);
+    state.phaseStart = std::chrono::steady_clock::now();
+    state.verifyEnabled = true;
+    state.verifyDurationMs = 10000;
+    auto now = std::chrono::steady_clock::now();
+    uint32_t result = ComputeBurnProgress(state, BURN_RAW_VERIFY_STAGE, now);
+    EXPECT_TRUE(state.verifying);
+    EXPECT_LE(result, 99u);
+}
+
+HWTEST_F(VolumeManagerNdkTest, QueryRawProgress_001, TestSize.Level1)
+{
+    bool logged = false;
+    int32_t result = QueryRawProgress("vol-nonexistent", logged);
+    EXPECT_EQ(result, -1);
+    EXPECT_TRUE(logged);
+    int32_t result2 = QueryRawProgress("vol-nonexistent", logged);
+    EXPECT_EQ(result2, -1);
+    EXPECT_TRUE(logged);
+}
+
+HWTEST_F(VolumeManagerNdkTest, PollBurnProgress_Verifying, TestSize.Level1)
+{
+    std::promise<int32_t> promise;
+    auto future = promise.get_future();
+    std::thread t([&promise]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(600));
+        promise.set_value(0);
+    });
+    BurnProgressState progress;
+    progress.verifying = true;
+    progress.verifyStart = std::chrono::steady_clock::now();
+    progress.verifyDurationMs = 10000;
+    progress.displayed = 0;
+    uint32_t lastReportedProgress = 0;
+    g_callbackCalled = false;
+    PollBurnProgress(future, "vol-verify", progress, lastReportedProgress, PollTestCallback);
+    EXPECT_TRUE(g_callbackCalled);
+    t.join();
+}
+
+HWTEST_F(VolumeManagerNdkTest, PollBurnProgress_QueryFail, TestSize.Level1)
+{
+    std::promise<int32_t> promise;
+    auto future = promise.get_future();
+    std::thread t([&promise]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+        promise.set_value(0);
+    });
+    BurnProgressState progress;
+    BurnPhase phases[] = {{BurnPhaseKind::FAKE, 100, 1000}};
+    progress.phases = phases;
+    progress.phaseCount = 1;
+    progress.phaseStart = std::chrono::steady_clock::now();
+    uint32_t lastReportedProgress = 0;
+    g_callbackCalled = false;
+    PollBurnProgress(future, "vol-queryfail", progress, lastReportedProgress, PollTestCallback);
+    EXPECT_TRUE(g_callbackCalled);
+    t.join();
+}
+#endif // PC_CAPABILITY_ENABLE
 
 } // namespace

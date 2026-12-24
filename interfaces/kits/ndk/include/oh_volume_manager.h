@@ -200,14 +200,14 @@ VolumeManager_ErrorCode OH_VolumeManager_GetAllVolumes(VolumeManager_Volume **vo
  *     <br>returns {@link VOLUME_MANAGER_PERMISSION_DENIED} if permission denied;
  *     <br>returns {@link VOLUME_MANAGER_INVALID_ARG} if parameters are invalid;
  *     <br>returns {@link VOLUME_MANAGER_IPC_FAILED} if IPC error occurs;
- *     <br>returns {@link VOLUME_MANAGER_NOT_SUPPORTED_FS} if the file system is not supported;
+ *     <br>returns {@link VOLUME_MANAGER_NOT_SUPPORTED} if the file system is not supported;
  *     <br>returns {@link VOLUME_MANAGER_UNMOUNT_FAILED} if unmount fails before burn;
  *     <br>returns {@link VOLUME_MANAGER_INVALID_INPUT} if burnOptions are invalid or volume not found;
  *     <br>returns {@link VOLUME_MANAGER_BURN_FAILED} if the burn operation fails (including concurrent burn);
  *     <br>returns {@link VOLUME_MANAGER_FILE_TOO_LARGE} if a file exceeds the 4GB limit;
  *     <br>returns {@link VOLUME_MANAGER_INSUFFICIENT_SPACE} if disc space is insufficient;
  *     <br>returns {@link VOLUME_MANAGER_UNKNOWN_ERROR} for other errors.
- * @permission ohos.permission.ENTERPRISE_MANAGE_DISK
+ * @permission ohos.permission.GET_STORAGE_VOLUME_INFO
  * @since 26.1.0
  */
 VolumeManager_ErrorCode OH_VolumeManager_Burn(const char *volumeId,
@@ -221,11 +221,11 @@ VolumeManager_ErrorCode OH_VolumeManager_Burn(const char *volumeId,
  *     <br>returns {@link VOLUME_MANAGER_PERMISSION_DENIED} if permission denied;
  *     <br>returns {@link VOLUME_MANAGER_INVALID_ARG} if volumeId is NULL;
  *     <br>returns {@link VOLUME_MANAGER_IPC_FAILED} if IPC error occurs;
- *     <br>returns {@link VOLUME_MANAGER_NOT_SUPPORTED_FS} if the file system is not supported;
+ *     <br>returns {@link VOLUME_MANAGER_NOT_SUPPORTED} if the file system is not supported;
  *     <br>returns {@link VOLUME_MANAGER_INVALID_INPUT} if volumeId is invalid or not found;
  *     <br>returns {@link VOLUME_MANAGER_ERASE_FAILED} if the erase operation fails;
  *     <br>returns {@link VOLUME_MANAGER_UNKNOWN_ERROR} for other errors.
- * @permission ohos.permission.ENTERPRISE_MANAGE_DISK
+ * @permission ohos.permission.GET_STORAGE_VOLUME_INFO
  * @since 26.1.0
  */
 VolumeManager_ErrorCode OH_VolumeManager_Erase(const char *volumeId);

@@ -446,11 +446,12 @@ int32_t DiskManagerProvider::SetVolumeDescription(const std::string &fsUuid, con
 int32_t DiskManagerProvider::GetAllVolumes(std::vector<VolumeExternal> &vecOfVol)
 {
     LOGI("GetAllVolumes");
-    if (!IpcCallerAuth::IsCallingSystemApp()) {
-        LOGE("GetAllVolumes: caller is not system app");
-        return E_SYS_APP_PERMISSION_DENIED;
+    bool isSystemApp = IpcCallerAuth::IsCallingSystemApp();
+    if (isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_STORAGE_MANAGER)) {
+        LOGE("GetAllVolumes: permission denied");
+        return E_PERMISSION_DENIED;
     }
-    if (!IsStorageManagerCaller() && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_STORAGE_MANAGER)) {
+    if (!isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_GET_STORAGE_VOLUME_INFO)) {
         LOGE("GetAllVolumes: permission denied");
         return E_PERMISSION_DENIED;
     }
@@ -501,11 +502,12 @@ int32_t DiskManagerProvider::GetVolumeById(const std::string &volumeId, VolumeEx
 
 int32_t DiskManagerProvider::GetFreeSizeOfVolume(const std::string &volumeUuid, int64_t &freeSize)
 {
-    if (!IpcCallerAuth::IsCallingSystemApp()) {
-        LOGE("GetFreeSizeOfVolume: caller is not system app");
-        return E_SYS_APP_PERMISSION_DENIED;
+    bool isSystemApp = IpcCallerAuth::IsCallingSystemApp();
+    if (isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_STORAGE_MANAGER)) {
+        LOGE("GetFreeSizeOfVolume: permission denied");
+        return E_PERMISSION_DENIED;
     }
-    if (!IsStorageManagerCaller() && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_STORAGE_MANAGER)) {
+    if (!isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_GET_STORAGE_VOLUME_INFO)) {
         LOGE("GetFreeSizeOfVolume: permission denied");
         return E_PERMISSION_DENIED;
     }
@@ -521,11 +523,12 @@ int32_t DiskManagerProvider::GetFreeSizeOfVolume(const std::string &volumeUuid, 
 
 int32_t DiskManagerProvider::GetTotalSizeOfVolume(const std::string &volumeUuid, int64_t &totalSize)
 {
-    if (!IpcCallerAuth::IsCallingSystemApp()) {
-        LOGE("GetTotalSizeOfVolume: caller is not system app");
-        return E_SYS_APP_PERMISSION_DENIED;
+    bool isSystemApp = IpcCallerAuth::IsCallingSystemApp();
+    if (isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_STORAGE_MANAGER)) {
+        LOGE("GetTotalSizeOfVolume: permission denied");
+        return E_PERMISSION_DENIED;
     }
-    if (!IsStorageManagerCaller() && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_STORAGE_MANAGER)) {
+    if (!isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_GET_STORAGE_VOLUME_INFO)) {
         LOGE("GetTotalSizeOfVolume: permission denied");
         return E_PERMISSION_DENIED;
     }
@@ -641,11 +644,12 @@ int32_t DiskManagerProvider::ReportVolumeOpDiag(const std::string &opDiag)
 int32_t DiskManagerProvider::GetAllDisks(std::vector<Disk> &vecOfDisk)
 {
     LOGI("GetAllDisks");
-    if (!IpcCallerAuth::IsCallingSystemApp()) {
-        LOGE("GetAllDisks: caller is not system app");
-        return E_SYS_APP_PERMISSION_DENIED;
+    bool isSystemApp = IpcCallerAuth::IsCallingSystemApp();
+    if (isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_MOUNT_MANAGER)) {
+        LOGE("GetAllDisks: permission denied");
+        return E_PERMISSION_DENIED;
     }
-    if (!IsStorageManagerCaller() && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_MOUNT_MANAGER)) {
+    if (!isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_GET_STORAGE_VOLUME_INFO)) {
         LOGE("GetAllDisks: permission denied");
         return E_PERMISSION_DENIED;
     }
@@ -766,11 +770,12 @@ int32_t DiskManagerProvider::NotifyMtpUnmounted(const std::string &id, bool isBa
 int32_t DiskManagerProvider::Erase(const std::string &volumeId)
 {
     LOGI("Erase volumeId=%{public}s", volumeId.c_str());
-    if (!IpcCallerAuth::IsCallingSystemApp()) {
-        LOGE("Erase: caller is not system app");
-        return E_SYS_APP_PERMISSION_DENIED;
+    bool isSystemApp = IpcCallerAuth::IsCallingSystemApp();
+    if (isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_MOUNT_MANAGER)) {
+        LOGE("Erase: permission denied");
+        return E_PERMISSION_DENIED;
     }
-    if (!IpcCallerAuth::VerifyCallerPermission(PERMISSION_MOUNT_MANAGER)) {
+    if (!isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_GET_STORAGE_VOLUME_INFO)) {
         LOGE("Erase: permission denied");
         return E_PERMISSION_DENIED;
     }
@@ -830,11 +835,12 @@ int32_t DiskManagerProvider::CreateIsoImage(const std::string &volumeId, const s
 int32_t DiskManagerProvider::Burn(const std::string &volumeId, const std::string &burnOptions)
 {
     LOGI("Burn volumeId=%{public}s optsLen=%{public}zu", volumeId.c_str(), burnOptions.size());
-    if (!IpcCallerAuth::IsCallingSystemApp()) {
-        LOGE("Burn: caller is not system app");
-        return E_SYS_APP_PERMISSION_DENIED;
+    bool isSystemApp = IpcCallerAuth::IsCallingSystemApp();
+    if (isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_MOUNT_MANAGER)) {
+        LOGE("Burn: permission denied");
+        return E_PERMISSION_DENIED;
     }
-    if (!IpcCallerAuth::VerifyCallerPermission(PERMISSION_MOUNT_MANAGER)) {
+    if (!isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_GET_STORAGE_VOLUME_INFO)) {
         LOGE("Burn: permission denied");
         return E_PERMISSION_DENIED;
     }
@@ -856,11 +862,12 @@ int32_t DiskManagerProvider::Burn(const std::string &volumeId, const std::string
 int32_t DiskManagerProvider::GetVolumeOpProcess(const std::string &volumeId, int32_t &progressPct)
 {
     LOGI("GetVolumeOpProcess volumeId=%{public}s", volumeId.c_str());
-    if (!IpcCallerAuth::IsCallingSystemApp()) {
-        LOGE("GetVolumeOpProcess: caller is not system app");
-        return E_SYS_APP_PERMISSION_DENIED;
+    bool isSystemApp = IpcCallerAuth::IsCallingSystemApp();
+    if (isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_MOUNT_MANAGER)) {
+        LOGE("GetVolumeOpProcess: permission denied");
+        return E_PERMISSION_DENIED;
     }
-    if (!IpcCallerAuth::VerifyCallerPermission(PERMISSION_MOUNT_MANAGER)) {
+    if (!isSystemApp && !IpcCallerAuth::VerifyCallerPermission(PERMISSION_GET_STORAGE_VOLUME_INFO)) {
         LOGE("GetVolumeOpProcess: permission denied");
         return E_PERMISSION_DENIED;
     }
