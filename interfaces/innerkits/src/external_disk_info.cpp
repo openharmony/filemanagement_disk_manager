@@ -31,6 +31,9 @@ bool ExternalDiskInfo::Marshalling(Parcel &parcel) const
     if (!parcel.WriteInt32(diskType_)) {
         return false;
     }
+    if (volumeIds_.size() > EXTERNAL_DISK_VOLUME_IDS_PARCEL_MAX) {
+        return false;
+    }
     const uint32_t nVolumes = static_cast<uint32_t>(volumeIds_.size());
     if (!parcel.WriteUint32(nVolumes)) {
         return false;
