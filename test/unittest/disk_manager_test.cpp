@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <fcntl.h>
 #include <fstream>
 #include <securec.h>
 #include <sstream>
@@ -50,6 +51,11 @@
 #include "mock_parameter_find.h"
 #include "notification/common_event_publisher.h"
 #include "disk_manager_hilog.h"
+
+#ifdef EDM_ADAPTER_ENABLE
+#include "adapter/edm_adapter.h"
+#include "mock_parameters.h"
+#endif
 
 namespace OHOS {
 namespace DiskManager {
@@ -1992,7 +1998,8 @@ HWTEST_F(DiskManagerTest, Burn_TestCase_009, TestSize.Level0)
     auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
     EXPECT_CALL(sdAdapter, Unmount(_, _, _)).Times(0);
     EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(ERR_OK));
-    EXPECT_EQ(dm.Burn("vol-36-7", "dao", "test.bundle", 0), DiskManagerErrNo::E_OK);
+    std::string opts = "fsType=iso9660\nburnPath=/data/burn\ndao";
+    EXPECT_EQ(dm.Burn("vol-36-7", opts, "test.bundle", 0), DiskManagerErrNo::E_OK);
 
     GTEST_LOG_(INFO) << "Burn_TestCase_009 End";
 }
@@ -2980,7 +2987,8 @@ HWTEST_F(DiskManagerTest, Burn_TestCase_001, TestSize.Level0)
     auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
     EXPECT_CALL(sdAdapter, Unmount(_, _, _)).WillOnce(Return(ERR_OK));
     EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(ERR_OK));
-    EXPECT_EQ(dm.Burn("vol-36-1", "dao", "test.bundle", 0), DiskManagerErrNo::E_OK);
+    std::string opts = "fsType=iso9660\nburnPath=/data/burn\ndao";
+    EXPECT_EQ(dm.Burn("vol-36-1", opts, "test.bundle", 0), DiskManagerErrNo::E_OK);
 }
 
 HWTEST_F(DiskManagerTest, Burn_TestCase_002, TestSize.Level0)
@@ -2993,7 +3001,8 @@ HWTEST_F(DiskManagerTest, Burn_TestCase_002, TestSize.Level0)
     auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
     EXPECT_CALL(sdAdapter, Unmount(_, _, _)).WillOnce(Return(ERR_OK));
     EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(E_DAEMON_IPC_FAILED));
-    EXPECT_NE(dm.Burn("vol-36-2", "dao", "test.bundle", 0), DiskManagerErrNo::E_OK);
+    std::string opts = "fsType=iso9660\nburnPath=/data/burn\ndao";
+    EXPECT_NE(dm.Burn("vol-36-2", opts, "test.bundle", 0), DiskManagerErrNo::E_OK);
 }
 
 /**
@@ -3013,7 +3022,8 @@ HWTEST_F(DiskManagerTest, Burn_TestCase_011, TestSize.Level0)
     auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
     EXPECT_CALL(sdAdapter, Unmount(_, _, _)).WillOnce(Return(ERR_OK));
     EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(E_BURN_NOSPC));
-    EXPECT_EQ(dm.Burn("vol-36-3", "dao", "test.bundle", 0), E_BURN_NOSPC);
+    std::string opts = "fsType=iso9660\nburnPath=/data/burn\ndao";
+    EXPECT_EQ(dm.Burn("vol-36-3", opts, "test.bundle", 0), E_BURN_NOSPC);
     GTEST_LOG_(INFO) << "Burn_TestCase_011 End";
 }
 
@@ -3445,8 +3455,10 @@ HWTEST_F(DiskManagerTest, Burn_TestCase_004, TestSize.Level0)
     vol.SetExtraInfo(R"({"ODD_INFO":{"DISC_TYPE":"DVD+RW"}})");
     dm.OnVolumeCreated(vol);
     auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Unmount(_, _, _)).WillOnce(Return(ERR_OK));
     EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(ERR_OK));
-    EXPECT_EQ(dm.Burn("vol-36-3", "dao", "test.bundle", 0), DiskManagerErrNo::E_OK);
+    std::string opts = "fsType=iso9660\nburnPath=/data/burn\ndao";
+    EXPECT_EQ(dm.Burn("vol-36-3", opts, "test.bundle", 0), DiskManagerErrNo::E_OK);
     GTEST_LOG_(INFO) << "Burn_TestCase_004 End";
 }
 
@@ -3466,8 +3478,10 @@ HWTEST_F(DiskManagerTest, Burn_TestCase_005, TestSize.Level0)
     vol.SetExtraInfo(R"({"ODD_INFO":{"DISC_TYPE":"BD-R"}})");
     dm.OnVolumeCreated(vol);
     auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Unmount(_, _, _)).WillOnce(Return(ERR_OK));
     EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(ERR_OK));
-    EXPECT_EQ(dm.Burn("vol-36-4", "dao", "test.bundle", 0), DiskManagerErrNo::E_OK);
+    std::string opts = "fsType=iso9660\nburnPath=/data/burn\ndao";
+    EXPECT_EQ(dm.Burn("vol-36-4", opts, "test.bundle", 0), DiskManagerErrNo::E_OK);
     GTEST_LOG_(INFO) << "Burn_TestCase_005 End";
 }
 
@@ -6888,7 +6902,7 @@ HWTEST_F(DiskManagerTest, Burn_DfxFailKeepsReturn_001, TestSize.Level0)
     EXPECT_CALL(sdAdapter, Unmount(_, _, _)).WillOnce(Return(ERR_OK));
     EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(E_BURN_NOSPC));
     const int64_t offset = GetAuditFileSize();
-    EXPECT_EQ(dm.Burn("vol-bn-dfx", "{}", "com.ohos.test", 100), E_BURN_NOSPC);
+    EXPECT_EQ(dm.Burn("vol-bn-dfx", "fsType=iso9660\nburnPath=/data/burn", "com.ohos.test", 100), E_BURN_NOSPC);
     const std::string tail = ReadAuditSince(offset);
     EXPECT_NE(tail.find("DiskManager::Burn"), std::string::npos);
     EXPECT_NE(tail.find("ret:13601806"), std::string::npos);
@@ -7369,7 +7383,7 @@ HWTEST_F(DiskManagerTest, Burn_IsoImage_SkipsIPC_001, TestSize.Level0)
     auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
     EXPECT_CALL(sdAdapter, GetBurnFileList(_, _, _, _, _)).Times(0);
     EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(ERR_OK));
-    EXPECT_EQ(dm.Burn("vol-burn-iso", "isIsoImage=true\nburnPath=/data/image.iso",
+    EXPECT_EQ(dm.Burn("vol-burn-iso", "fsType=iso9660\nisIsoImage=true\nburnPath=/data/image.iso",
                       "test.bundle", 0), DiskManagerErrNo::E_OK);
 }
 
@@ -7384,7 +7398,8 @@ HWTEST_F(DiskManagerTest, Burn_EmptyBurnPath_SkipsIPC_001, TestSize.Level0)
     auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
     EXPECT_CALL(sdAdapter, GetBurnFileList(_, _, _, _, _)).Times(0);
     EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(ERR_OK));
-    EXPECT_EQ(dm.Burn("vol-burn-empty", "isIsoImage=false", "test.bundle", 0),
+    EXPECT_EQ(dm.Burn("vol-burn-empty", "fsType=iso9660\nisIsoImage=true\nburnPath=/data/iso",
+                      "test.bundle", 0),
               DiskManagerErrNo::E_OK);
 }
 
@@ -7401,7 +7416,7 @@ HWTEST_F(DiskManagerTest, Burn_NormalDir_CallsGetBurnFileList_001, TestSize.Leve
     EXPECT_CALL(sdAdapter, GetBurnFileList(_, _, _, _, _))
         .WillOnce(DoAll(SetArgReferee<3>(files), SetArgReferee<4>(false), Return(E_OK)));
     EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(ERR_OK));
-    EXPECT_EQ(dm.Burn("vol-burn-dir", "isIsoImage=false\nburnPath=/data/burn",
+    EXPECT_EQ(dm.Burn("vol-burn-dir", "fsType=iso9660\nisIsoImage=false\nburnPath=/data/burn",
                       "test.bundle", 0), DiskManagerErrNo::E_OK);
 }
 
@@ -7417,7 +7432,7 @@ HWTEST_F(DiskManagerTest, Burn_GetBurnFileListFail_NotBlocks_001, TestSize.Level
     EXPECT_CALL(sdAdapter, GetBurnFileList(_, _, _, _, _))
         .WillOnce(Return(E_DAEMON_IPC_FAILED));
     EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(ERR_OK));
-    EXPECT_EQ(dm.Burn("vol-burn-fail", "isIsoImage=false\nburnPath=/data/burn",
+    EXPECT_EQ(dm.Burn("vol-burn-fail", "fsType=iso9660\nisIsoImage=false\nburnPath=/data/burn",
                       "test.bundle", 0), DiskManagerErrNo::E_OK);
 }
 
@@ -7431,7 +7446,7 @@ HWTEST_F(DiskManagerTest, Burn_FailureStillReports_001, TestSize.Level0)
     dm.OnVolumeCreated(vol);
     auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
     EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(E_BURN_FAILED));
-    EXPECT_EQ(dm.Burn("vol-burn-failrep", "isIsoImage=true\nburnPath=/data/iso",
+    EXPECT_EQ(dm.Burn("vol-burn-failrep", "fsType=iso9660\nisIsoImage=true\nburnPath=/data/iso",
                       "test.bundle", 0), E_BURN_FAILED);
 }
 
@@ -7595,5 +7610,652 @@ HWTEST_F(DiskManagerTest, GetDiskTypeById_Cdc_001, TestSize.Level0)
     EXPECT_EQ(diskType, static_cast<int32_t>(DISK_TYPE_UNKNOWN));
 }
 #endif
+
+std::string ParseFsTypeFromOptions(const std::string &burnOptions);
+
+/**
+ * @tc.name: ParseFsTypeFromOptions_001
+ * @tc.desc: Parse fsType=udf returns "udf".
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, ParseFsTypeFromOptions_001, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "ParseFsTypeFromOptions_001 Start";
+    EXPECT_EQ(ParseFsTypeFromOptions("fsType=udf"), "udf");
+    GTEST_LOG_(INFO) << "ParseFsTypeFromOptions_001 End";
+}
+
+/**
+ * @tc.name: ParseFsTypeFromOptions_002
+ * @tc.desc: Parse fsType=iso9660 returns "iso9660".
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, ParseFsTypeFromOptions_002, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "ParseFsTypeFromOptions_002 Start";
+    EXPECT_EQ(ParseFsTypeFromOptions("fsType=iso9660"), "iso9660");
+    GTEST_LOG_(INFO) << "ParseFsTypeFromOptions_002 End";
+}
+
+/**
+ * @tc.name: ParseFsTypeFromOptions_003
+ * @tc.desc: Parse options without fsType key returns empty string.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, ParseFsTypeFromOptions_003, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "ParseFsTypeFromOptions_003 Start";
+    EXPECT_EQ(ParseFsTypeFromOptions("burnPath=/tmp/test"), "");
+    GTEST_LOG_(INFO) << "ParseFsTypeFromOptions_003 End";
+}
+
+/**
+ * @tc.name: ParseFsTypeFromOptions_004
+ * @tc.desc: Parse empty string returns empty string.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, ParseFsTypeFromOptions_004, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "ParseFsTypeFromOptions_004 Start";
+    EXPECT_EQ(ParseFsTypeFromOptions(""), "");
+    GTEST_LOG_(INFO) << "ParseFsTypeFromOptions_004 End";
+}
+
+/**
+ * @tc.name: ParseFsTypeFromOptions_005
+ * @tc.desc: Line without '=' delimiter is skipped, returns empty string.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, ParseFsTypeFromOptions_005, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "ParseFsTypeFromOptions_005 Start";
+    EXPECT_EQ(ParseFsTypeFromOptions("noequals"), "");
+    GTEST_LOG_(INFO) << "ParseFsTypeFromOptions_005 End";
+}
+
+/**
+ * @tc.name: CheckBurnOptionsValid_001
+ * @tc.desc: Valid options with iso9660 on empty disc returns E_OK.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, CheckBurnOptionsValid_001, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_001 Start";
+    auto &dm = DiskManager::GetInstance();
+    Disk disk = MakeCdDisk("disk-60-1");
+    disk.SetCdromState(CdromState::EMPTY_DISC);
+    dm.OnDiskCreated(disk);
+    BurnPrepareResult prepResult;
+    prepResult.diskId = "disk-60-1";
+    prepResult.fsType = "udf";
+    prepResult.blockVolId = "vol-60-1";
+    std::string burnOptions = "fsType=iso9660\nburnPath=/tmp/test";
+    EXPECT_EQ(dm.CheckBurnOptionsValid(prepResult, burnOptions), E_OK);
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_001 End";
+}
+
+/**
+ * @tc.name: CheckBurnOptionsValid_002
+ * @tc.desc: Empty burnPath returns E_PARAMS_INVALID.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, CheckBurnOptionsValid_002, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_002 Start";
+    auto &dm = DiskManager::GetInstance();
+    Disk disk = MakeCdDisk("disk-60-2");
+    disk.SetCdromState(CdromState::EMPTY_DISC);
+    dm.OnDiskCreated(disk);
+    BurnPrepareResult prepResult;
+    prepResult.diskId = "disk-60-2";
+    prepResult.fsType = "udf";
+    prepResult.blockVolId = "vol-60-2";
+    std::string burnOptions = "fsType=iso9660";
+    EXPECT_EQ(dm.CheckBurnOptionsValid(prepResult, burnOptions), E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_002 End";
+}
+
+/**
+ * @tc.name: CheckBurnOptionsValid_003
+ * @tc.desc: diskName exceeding 32 bytes returns E_PARAMS_INVALID.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, CheckBurnOptionsValid_003, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_003 Start";
+    auto &dm = DiskManager::GetInstance();
+    Disk disk = MakeCdDisk("disk-60-3");
+    disk.SetCdromState(CdromState::EMPTY_DISC);
+    dm.OnDiskCreated(disk);
+    BurnPrepareResult prepResult;
+    prepResult.diskId = "disk-60-3";
+    prepResult.fsType = "udf";
+    prepResult.blockVolId = "vol-60-3";
+    std::string diskName(33, 'a');
+    std::string burnOptions = "fsType=iso9660\nburnPath=/tmp/test\ndiskName=" + diskName;
+    EXPECT_EQ(dm.CheckBurnOptionsValid(prepResult, burnOptions), E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_003 End";
+}
+
+/**
+ * @tc.name: CheckBurnOptionsValid_004
+ * @tc.desc: udf on non-empty disc returns E_BURN_FAILED.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, CheckBurnOptionsValid_004, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_004 Start";
+    auto &dm = DiskManager::GetInstance();
+    Disk disk = MakeCdDisk("disk-60-4");
+    disk.SetCdromState(CdromState::NON_EMPTY_DISC);
+    dm.OnDiskCreated(disk);
+    BurnPrepareResult prepResult;
+    prepResult.diskId = "disk-60-4";
+    prepResult.fsType = "udf";
+    prepResult.blockVolId = "vol-60-4";
+    std::string burnOptions = "fsType=udf\nburnPath=/tmp/test";
+    EXPECT_EQ(dm.CheckBurnOptionsValid(prepResult, burnOptions), E_BURN_FAILED);
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_004 End";
+}
+
+/**
+ * @tc.name: CheckBurnOptionsValid_005
+ * @tc.desc: udf on empty disc returns E_OK.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, CheckBurnOptionsValid_005, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_005 Start";
+    auto &dm = DiskManager::GetInstance();
+    Disk disk = MakeCdDisk("disk-60-5");
+    disk.SetCdromState(CdromState::EMPTY_DISC);
+    dm.OnDiskCreated(disk);
+    BurnPrepareResult prepResult;
+    prepResult.diskId = "disk-60-5";
+    prepResult.fsType = "udf";
+    prepResult.blockVolId = "vol-60-5";
+    std::string burnOptions = "fsType=udf\nburnPath=/tmp/test";
+    EXPECT_EQ(dm.CheckBurnOptionsValid(prepResult, burnOptions), E_OK);
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_005 End";
+}
+
+/**
+ * @tc.name: CheckBurnOptionsValid_006
+ * @tc.desc: fsType empty in options falls back to prepResult.fsType, returns E_OK.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, CheckBurnOptionsValid_006, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_006 Start";
+    auto &dm = DiskManager::GetInstance();
+    Disk disk = MakeCdDisk("disk-60-6");
+    disk.SetCdromState(CdromState::EMPTY_DISC);
+    dm.OnDiskCreated(disk);
+    BurnPrepareResult prepResult;
+    prepResult.diskId = "disk-60-6";
+    prepResult.fsType = "udf";
+    prepResult.blockVolId = "vol-60-6";
+    std::string burnOptions = "burnPath=/tmp/test";
+    EXPECT_EQ(dm.CheckBurnOptionsValid(prepResult, burnOptions), E_OK);
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_006 End";
+}
+
+/**
+ * @tc.name: CheckBurnOptionsValid_007
+ * @tc.desc: diskName exactly 32 bytes returns E_OK.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, CheckBurnOptionsValid_007, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_007 Start";
+    auto &dm = DiskManager::GetInstance();
+    Disk disk = MakeCdDisk("disk-60-7");
+    disk.SetCdromState(CdromState::EMPTY_DISC);
+    dm.OnDiskCreated(disk);
+    BurnPrepareResult prepResult;
+    prepResult.diskId = "disk-60-7";
+    prepResult.fsType = "udf";
+    prepResult.blockVolId = "vol-60-7";
+    std::string diskName(32, 'b');
+    std::string burnOptions = "fsType=iso9660\nburnPath=/tmp/test\ndiskName=" + diskName;
+    EXPECT_EQ(dm.CheckBurnOptionsValid(prepResult, burnOptions), E_OK);
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_007 End";
+}
+
+/**
+ * @tc.name: Erase_001
+ * @tc.desc: Erase with non-existent volumeId returns E_PARAMS_INVALID.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Erase_001, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Erase_001 Start";
+    auto &dm = DiskManager::GetInstance();
+    EXPECT_EQ(dm.Erase("vol-99-99"), E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "Erase_001 End";
+}
+
+/**
+ * @tc.name: Erase_002
+ * @tc.desc: Erase with non-ODD fsType returns E_NOT_SUPPORT.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Erase_002, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Erase_002 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-30-2"));
+    VolumeExternal vol = MakeUsbVolume("vol-30-2", "disk-30-2", "uuid-er-2", UNMOUNTED, VFAT);
+    dm.OnVolumeCreated(vol);
+    EXPECT_EQ(dm.Erase("vol-30-2"), E_NOT_SUPPORT);
+    GTEST_LOG_(INFO) << "Erase_002 End";
+}
+
+/**
+ * @tc.name: Erase_003
+ * @tc.desc: Storage returns E_DISC_TYPE_NOT_SUPPORTED returns E_DISC_TYPE_NOT_SUPPORTED.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Erase_003, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Erase_003 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-30-3"));
+    VolumeExternal vol = MakeUdfVolume("vol-30-3", "disk-30-3", "uuid-er-3");
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Erase(_)).WillOnce(Return(E_DISC_TYPE_NOT_SUPPORTED));
+    EXPECT_EQ(dm.Erase("vol-30-3"), E_DISC_TYPE_NOT_SUPPORTED);
+    GTEST_LOG_(INFO) << "Erase_003 End";
+}
+
+/**
+ * @tc.name: Erase_004
+ * @tc.desc: Erase with oddMutex_ already locked returns E_ERASE_FAILED.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Erase_004, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Erase_004 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-30-4"));
+    VolumeExternal vol = MakeUdfVolume("vol-30-4", "disk-30-4", "uuid-er-4");
+    dm.OnVolumeCreated(vol);
+    std::unique_lock<std::shared_mutex> lock(dm.oddMutex_);
+    EXPECT_EQ(dm.Erase("vol-30-4"), E_ERASE_FAILED);
+    GTEST_LOG_(INFO) << "Erase_004 End";
+}
+
+/**
+ * @tc.name: Erase_005
+ * @tc.desc: Successful erase returns E_OK.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Erase_005, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Erase_005 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-30-5"));
+    VolumeExternal vol = MakeUdfVolume("vol-30-5", "disk-30-5", "uuid-er-5");
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Erase(_)).WillOnce(Return(0));
+    EXPECT_CALL(sdAdapter, Eject(_)).WillOnce(Return(0));
+    EXPECT_EQ(dm.Erase("vol-30-5"), DiskManagerErrNo::E_OK);
+    GTEST_LOG_(INFO) << "Erase_005 End";
+}
+
+/**
+ * @tc.name: Erase_006
+ * @tc.desc: Daemon erase failure returns E_ERASE_FAILED.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Erase_006, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Erase_006 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-30-6"));
+    VolumeExternal vol = MakeUdfVolume("vol-30-6", "disk-30-6", "uuid-er-6");
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Erase(_)).WillOnce(Return(E_DAEMON_IPC_FAILED));
+    EXPECT_EQ(dm.Erase("vol-30-6"), E_ERASE_FAILED);
+    GTEST_LOG_(INFO) << "Erase_006 End";
+}
+
+/**
+ * @tc.name: Burn_001
+ * @tc.desc: Burn with oddMutex_ already locked returns E_BURN_FAILED.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_001, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_001 Start";
+    auto &dm = DiskManager::GetInstance();
+    std::unique_lock<std::shared_mutex> lock(dm.oddMutex_);
+    EXPECT_EQ(dm.Burn("vol-99-99", "fsType=udf", "test.bundle", 0), E_BURN_FAILED);
+    GTEST_LOG_(INFO) << "Burn_001 End";
+}
+
+#ifdef EDM_ADAPTER_ENABLE
+/**
+ * @tc.name: Burn_002
+ * @tc.desc: PrepareBurn EDM policy denied returns E_NOT_SUPPORT.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_002, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_002 Start";
+    auto &dm = DiskManager::GetInstance();
+    Disk cdDisk = MakeCdDisk("disk-40-2");
+    cdDisk.SetCdromState(CdromState::EMPTY_DISC);
+    dm.OnDiskCreated(cdDisk);
+    VolumeExternal vol = MakeUdfVolume("vol-40-2", "disk-40-2", "uuid-bn-2");
+    vol.SetState(UNMOUNTED);
+    dm.OnVolumeCreated(vol);
+    OHOS::system::g_mockGetParameterResult = "true";
+    OHOS::system::g_mockSataOddBurnDisabledResult = "true";
+    EXPECT_EQ(dm.Burn("vol-40-2", "fsType=iso9660\nburnPath=/tmp/nonexistent\nisIsoImage=true",
+                      "test.bundle", 0), E_NOT_SUPPORT);
+    OHOS::system::g_mockGetParameterResult.clear();
+    OHOS::system::g_mockSataOddBurnDisabledResult.clear();
+    GTEST_LOG_(INFO) << "Burn_002 End";
+}
+#endif
+
+/**
+ * @tc.name: Burn_003
+ * @tc.desc: PrepareBurn with non-existent volumeId returns E_PARAMS_INVALID.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_003, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_003 Start";
+    auto &dm = DiskManager::GetInstance();
+    EXPECT_EQ(dm.Burn("vol-99-99", "fsType=udf\nburnPath=/tmp/test", "test.bundle", 0), E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "Burn_003 End";
+}
+
+/**
+ * @tc.name: Burn_004
+ * @tc.desc: Burn with empty burnPath returns E_PARAMS_INVALID.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_004, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_004 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-40-4"));
+    VolumeExternal vol = MakeUdfVolume("vol-40-4", "disk-40-4", "uuid-bn-4");
+    vol.SetState(UNMOUNTED);
+    dm.OnVolumeCreated(vol);
+    EXPECT_EQ(dm.Burn("vol-40-4", "fsType=iso9660", "test.bundle", 0), E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "Burn_004 End";
+}
+
+/**
+ * @tc.name: Burn_005
+ * @tc.desc: Burn with diskName exceeding 32 bytes returns E_PARAMS_INVALID.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_005, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_005 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-40-5"));
+    VolumeExternal vol = MakeUdfVolume("vol-40-5", "disk-40-5", "uuid-bn-5");
+    vol.SetState(UNMOUNTED);
+    dm.OnVolumeCreated(vol);
+    std::string diskName(33, 'a');
+    std::string burnOptions = "fsType=iso9660\nburnPath=/tmp/test\ndiskName=" + diskName;
+    EXPECT_EQ(dm.Burn("vol-40-5", burnOptions, "test.bundle", 0), E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "Burn_005 End";
+}
+
+/**
+ * @tc.name: Burn_006
+ * @tc.desc: Successful burn returns E_OK.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_006, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_006 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-40-6"));
+    VolumeExternal vol = MakeUdfVolume("vol-40-6", "disk-40-6", "uuid-bn-6");
+    vol.SetState(UNMOUNTED);
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(0));
+    EXPECT_EQ(dm.Burn("vol-40-6", "fsType=iso9660\nburnPath=/tmp/nonexistent\nisIsoImage=true",
+                      "test.bundle", 0), DiskManagerErrNo::E_OK);
+    GTEST_LOG_(INFO) << "Burn_006 End";
+}
+
+/**
+ * @tc.name: Burn_007
+ * @tc.desc: Daemon burn failure returns E_BURN_FAILED.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_007, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_007 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-40-7"));
+    VolumeExternal vol = MakeUdfVolume("vol-40-7", "disk-40-7", "uuid-bn-7");
+    vol.SetState(UNMOUNTED);
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(E_DAEMON_IPC_FAILED));
+    EXPECT_EQ(dm.Burn("vol-40-7", "fsType=iso9660\nburnPath=/tmp/nonexistent\nisIsoImage=true",
+                      "test.bundle", 0), E_BURN_FAILED);
+    GTEST_LOG_(INFO) << "Burn_007 End";
+}
+
+/**
+ * @tc.name: Erase_007
+ * @tc.desc: Eject failure after successful erase returns E_ERASE_FAILED.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Erase_007, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Erase_007 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-30-7"));
+    VolumeExternal vol = MakeUdfVolume("vol-30-7", "disk-30-7", "uuid-er-7");
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Erase(_)).WillOnce(Return(0));
+    EXPECT_CALL(sdAdapter, Eject(_)).WillOnce(Return(-1));
+    EXPECT_EQ(dm.Erase("vol-30-7"), E_ERASE_FAILED);
+    GTEST_LOG_(INFO) << "Erase_007 End";
+}
+
+/**
+ * @tc.name: Burn_008
+ * @tc.desc: Burn with insufficient disc space returns E_BURN_NOSPC.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_008, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_008 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-40-8"));
+    VolumeExternal vol = MakeUdfVolume("vol-40-8", "disk-40-8", "uuid-bn-8");
+    vol.SetState(UNMOUNTED);
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(E_BURN_NOSPC));
+    std::string opts = "fsType=iso9660\nburnPath=/data/burn\ndao";
+    EXPECT_EQ(dm.Burn("vol-40-8", opts, "test.bundle", 0), E_BURN_NOSPC);
+    GTEST_LOG_(INFO) << "Burn_008 End";
+}
+
+/**
+ * @tc.name: Burn_009
+ * @tc.desc: Daemon burn returns E_BURN_NOSPC propagates through Burn.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_009, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_009 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-40-9"));
+    VolumeExternal vol = MakeUdfVolume("vol-40-9", "disk-40-9", "uuid-bn-9");
+    vol.SetState(UNMOUNTED);
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(E_BURN_NOSPC));
+    EXPECT_EQ(dm.Burn("vol-40-9", "fsType=iso9660\nburnPath=/data/burn\ndao",
+                      "test.bundle", 0), E_BURN_NOSPC);
+    GTEST_LOG_(INFO) << "Burn_009 End";
+}
+
+/**
+ * @tc.name: CheckBurnOptionsValid_008
+ * @tc.desc: Non-existent diskId in CheckBurnOptionsValid returns E_OK with iso9660.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, CheckBurnOptionsValid_008, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_008 Start";
+    auto &dm = DiskManager::GetInstance();
+    BurnPrepareResult prepResult;
+    prepResult.diskId = "disk-60-8-nonexistent";
+    prepResult.fsType = "iso9660";
+    prepResult.blockVolId = "vol-60-8";
+    std::string burnOptions = "fsType=iso9660\nburnPath=/tmp/test";
+    EXPECT_EQ(dm.CheckBurnOptionsValid(prepResult, burnOptions), E_OK);
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_008 End";
+}
+
+/**
+ * @tc.name: CheckBurnOptionsValid_009
+ * @tc.desc: Line without '=' delimiter is skipped in CheckBurnOptionsValid, returns E_OK.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, CheckBurnOptionsValid_009, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_009 Start";
+    auto &dm = DiskManager::GetInstance();
+    Disk disk = MakeCdDisk("disk-60-9");
+    disk.SetCdromState(CdromState::EMPTY_DISC);
+    dm.OnDiskCreated(disk);
+    BurnPrepareResult prepResult;
+    prepResult.diskId = "disk-60-9";
+    prepResult.fsType = "iso9660";
+    prepResult.blockVolId = "vol-60-9";
+    std::string burnOptions = "noequals\nfsType=iso9660\nburnPath=/tmp/test";
+    EXPECT_EQ(dm.CheckBurnOptionsValid(prepResult, burnOptions), E_OK);
+    GTEST_LOG_(INFO) << "CheckBurnOptionsValid_009 End";
+}
+
+/**
+ * @tc.name: Burn_PrepareBurn_NonOddFsType_001
+ * @tc.desc: PrepareBurn returns E_NOT_SUPPORT for non-ODD fsType.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_PrepareBurn_NonOddFsType_001, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_PrepareBurn_NonOddFsType_001 Start";
+    auto &dm = DiskManager::GetInstance();
+    Disk usbDisk("disk-41-1", SIZE, "/dev/block/disk-41-1", USB_FLAG);
+    dm.OnDiskCreated(usbDisk);
+    VolumeExternal vol = MakeUsbVolume("vol-41-1", "disk-41-1", "uuid-bn-1", UNMOUNTED, VFAT);
+    dm.OnVolumeCreated(vol);
+    EXPECT_EQ(dm.Burn("vol-41-1", "fsType=udf\nburnPath=/tmp/test\n", "testBundle", 100), E_NOT_SUPPORT);
+    GTEST_LOG_(INFO) << "Burn_PrepareBurn_NonOddFsType_001 End";
+}
+
+/**
+ * @tc.name: Burn_PrepareBurn_EmptyBurnOptions_001
+ * @tc.desc: PrepareBurn returns E_PARAMS_INVALID for empty burnOptions.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_PrepareBurn_EmptyBurnOptions_001, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_PrepareBurn_EmptyBurnOptions_001 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-41-2"));
+    VolumeExternal vol = MakeUdfVolume("vol-41-2", "disk-41-2", "uuid-bn-2");
+    vol.SetState(UNMOUNTED);
+    dm.OnVolumeCreated(vol);
+    EXPECT_EQ(dm.Burn("vol-41-2", "", "testBundle", 100), E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "Burn_PrepareBurn_EmptyBurnOptions_001 End";
+}
+
+/**
+ * @tc.name: Burn_PrepareBurn_MountedUnmountSuccess_001
+ * @tc.desc: MOUNTED volume unmount succeeds before burn returns E_OK.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_PrepareBurn_MountedUnmountSuccess_001, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_PrepareBurn_MountedUnmountSuccess_001 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-41-3"));
+    VolumeExternal vol = MakeUdfVolume("vol-41-3", "disk-41-3", "uuid-bn-3");
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Unmount(_, _, _)).WillOnce(Return(0));
+    EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(0));
+    std::string opts = "fsType=iso9660\nburnPath=/data/burn\ndao";
+    EXPECT_EQ(dm.Burn("vol-41-3", opts, "testBundle", 100), DiskManagerErrNo::E_OK);
+    GTEST_LOG_(INFO) << "Burn_PrepareBurn_MountedUnmountSuccess_001 End";
+}
+
+/**
+ * @tc.name: Burn_PrepareBurn_MountedUnmountFail_001
+ * @tc.desc: MOUNTED volume unmount fails returns E_VOL_UMOUNT_ERR.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_PrepareBurn_MountedUnmountFail_001, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_PrepareBurn_MountedUnmountFail_001 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-41-4"));
+    VolumeExternal vol = MakeUdfVolume("vol-41-4", "disk-41-4", "uuid-bn-4");
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Unmount(_, _, _)).WillOnce(Return(E_DAEMON_IPC_FAILED));
+    EXPECT_CALL(sdAdapter, Burn(_, _, _)).Times(0);
+    EXPECT_EQ(dm.Burn("vol-41-4", "fsType=iso9660\nburnPath=/tmp/test\nisIsoImage=true",
+                      "testBundle", 100), E_VOL_UMOUNT_ERR);
+    GTEST_LOG_(INFO) << "Burn_PrepareBurn_MountedUnmountFail_001 End";
+}
 } // namespace DiskManager
 } // namespace OHOS

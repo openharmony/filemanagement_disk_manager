@@ -175,6 +175,8 @@ private:
     bool IsUuidOccupiedUnlocked(const std::string &volumeId, const std::string &uuid) const;
     bool IsOddFsType(const std::string &fsType);
     int32_t GetOddCapacity(const std::string &devPath, int64_t &totalSize, int64_t &freeSize);
+    int32_t CheckBurnOptionsValid(const BurnPrepareResult &prepResult, const std::string &burnOptions);
+    void CollectBurnFiles(const std::string &burnOptions, std::vector<std::string> &burnFileList);
     /** 将内部 VolumeState 映射为 Public API 公开状态：0=unmounted, 1=checking, 2=mounted, 3=ejecting。 */
     int32_t MapToPublicVolumeState(int32_t internalState);
     int32_t GetOddFreeSize(const std::string &extraInfo, const std::string &blockVolId,

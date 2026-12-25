@@ -128,6 +128,7 @@ const std::map<std::string, int64_t> typeCodeMinIntervalMap = {
     {"hmfs", 16 * 1024 * 1024},
 };
 
+constexpr size_t MAX_DISK_NAME_LEN = 32;
 constexpr int32_t WAIT_UEVENT_TIMEOUT = 1 * 60 * 1000;
 constexpr size_t VOLUME_DESCRIPTION_MAX_LEN = 512;
 constexpr const char *PERSIST_FILEMANAGEMENT_USB_READONLY = "persist.filemanagement.usb.readonly";
@@ -382,6 +383,23 @@ std::string ParseBurnPathFromOptions(const std::string &burnOptions)
         }
         std::string key = line.substr(0, pos);
         if (key == "burnPath") {
+            return line.substr(pos + 1);
+        }
+    }
+    return "";
+}
+
+std::string ParseFsTypeFromOptions(const std::string &burnOptions)
+{
+    std::istringstream ss(burnOptions);
+    std::string line;
+    while (std::getline(ss, line)) {
+        auto pos = line.find('=');
+        if (pos == std::string::npos) {
+            continue;
+        }
+        std::string key = line.substr(0, pos);
+        if (key == "fsType") {
             return line.substr(pos + 1);
         }
     }
@@ -1987,6 +2005,11 @@ int32_t DiskManager::Erase(const std::string &volumeId)
 {
     IpcDfxScope dfx("DiskManager::Erase", DFX_STAGE_ERASE, VolumeOpType::ERASE,
                     VolumeReportInfo().WithVolumeId(volumeId));
+    std::unique_lock<std::shared_mutex> oddLock(oddMutex_, std::try_to_lock);
+    if (!oddLock.owns_lock()) {
+        LOGE("Erase vol %{public}s concurrent erase not supported", volumeId.c_str());
+        return dfx.Finish(E_ERASE_FAILED);
+    }
     std::string blockVolId;
     std::string diskId;
     std::string fsType;
@@ -2013,6 +2036,10 @@ int32_t DiskManager::Erase(const std::string &volumeId)
     }
 #endif
     int32_t err = StorageDaemonAdapter::GetInstance().Erase("/dev/block/" + blockVolId);
+    if (err == E_DISC_TYPE_NOT_SUPPORTED) {
+        LOGE("Erase vol %{public}s media not rewritable", blockVolId.c_str());
+        return dfx.Finish(E_DISC_TYPE_NOT_SUPPORTED);
+    }
     if (err != ERR_OK) {
         LOGE("Erase vol %{public}s err=%{public}d", blockVolId.c_str(), E_ERASE_FAILED);
         return dfx.Finish(E_ERASE_FAILED);
@@ -2199,11 +2226,70 @@ int32_t DiskManager::PrepareBurn(const std::string &volumeId, const std::string 
     return DiskManagerErrNo::E_OK;
 }
 
+int32_t DiskManager::CheckBurnOptionsValid(const BurnPrepareResult &prepResult,
+    const std::string &burnOptions)
+{
+    LOGI("CheckBurnOptionsValid enter, diskId=%{public}s", prepResult.diskId.c_str());
+    Disk burnDisk;
+    bool isEmptyDisc = false;
+    if (GetDiskById(prepResult.diskId, burnDisk) == E_OK) {
+        isEmptyDisc = (burnDisk.GetCdromState() == CdromState::EMPTY_DISC);
+    }
+    std::string burnFsType = ParseFsTypeFromOptions(burnOptions);
+    if (burnFsType.empty()) {
+        burnFsType = prepResult.fsType;
+    }
+    std::string burnPath = ParseBurnPathFromOptions(burnOptions);
+    if (burnPath.empty()) {
+        LOGE("Burn burnPath is empty");
+        return E_PARAMS_INVALID;
+    }
+    std::istringstream ss(burnOptions);
+    std::string line;
+    while (std::getline(ss, line)) {
+        auto pos = line.find('=');
+        if (pos == std::string::npos) {
+            continue;
+        }
+        std::string key = line.substr(0, pos);
+        std::string val = line.substr(pos + 1);
+        if (key == "diskName" && val.size() > MAX_DISK_NAME_LEN) {
+            LOGE("Burn diskName length exceeds %{public}zu bytes", MAX_DISK_NAME_LEN);
+            return E_PARAMS_INVALID;
+        }
+    }
+    if (burnFsType == "udf" && !isEmptyDisc) {
+        LOGE("Burn UDF incremental burn not supported, disc is not empty");
+        return E_BURN_FAILED;
+    }
+    LOGI("CheckBurnOptionsValid exit OK");
+    return E_OK;
+}
+
+void DiskManager::CollectBurnFiles(const std::string &burnOptions, std::vector<std::string> &burnFileList)
+{
+    std::string burnPath = ParseBurnPathFromOptions(burnOptions);
+    bool isIsoImage = ParseIsIsoImageFromOptions(burnOptions);
+    if (burnPath.empty()) {
+        return;
+    }
+    if (isIsoImage) {
+        burnFileList.push_back(burnPath);
+    } else {
+        CollectFilesRecursive(burnPath, burnFileList);
+    }
+}
+
 int32_t DiskManager::Burn(const std::string &volumeId, const std::string &burnOptions,
                           const std::string &callerBundle, int32_t callerUserId)
 {
     IpcDfxScope dfx("DiskManager::Burn", DFX_STAGE_BURN, VolumeOpType::BURN,
                     VolumeReportInfo().WithVolumeId(volumeId));
+    std::unique_lock<std::shared_mutex> oddLock(oddMutex_, std::try_to_lock);
+    if (!oddLock.owns_lock()) {
+        LOGE("Burn vol %{public}s concurrent burn not supported", volumeId.c_str());
+        return dfx.Finish(E_BURN_FAILED);
+    }
     BurnPrepareResult prepResult;
     int32_t prepErr = PrepareBurn(volumeId, burnOptions, callerUserId, prepResult);
     if (prepErr == EDM_BURN_DENIED_MARK) {
@@ -2214,16 +2300,12 @@ int32_t DiskManager::Burn(const std::string &volumeId, const std::string &burnOp
     if (prepErr != DiskManagerErrNo::E_OK) {
         return dfx.Finish(prepErr);
     }
-    std::string burnPath = ParseBurnPathFromOptions(burnOptions);
-    bool isIsoImage = ParseIsIsoImageFromOptions(burnOptions);
-    std::vector<std::string> burnFileList;
-    if (!burnPath.empty()) {
-        if (isIsoImage) {
-            burnFileList.push_back(burnPath);
-        } else {
-            CollectFilesRecursive(burnPath, burnFileList);
-        }
+    int32_t optErr = CheckBurnOptionsValid(prepResult, burnOptions);
+    if (optErr != E_OK) {
+        return dfx.Finish(optErr);
     }
+    std::vector<std::string> burnFileList;
+    CollectBurnFiles(burnOptions, burnFileList);
     int32_t err = StorageDaemonAdapter::GetInstance().Burn("/dev/block/" + prepResult.blockVolId, burnOptions,
                                                            prepResult.fsType);
     LOGI("Burn completed: callerBundle=%{public}s callerUserId=%{public}d fsType=%{public}s",
@@ -2236,6 +2318,10 @@ int32_t DiskManager::Burn(const std::string &volumeId, const std::string &burnOp
         if (err == E_BURN_NOSPC) {
             LOGE("Burn vol %{public}s no space left on device", prepResult.blockVolId.c_str());
             return  dfx.Finish(E_BURN_NOSPC);
+        }
+        if (err == E_FILE_TOO_LARGE) {
+            LOGE("Burn vol %{public}s file too large", prepResult.blockVolId.c_str());
+            return  dfx.Finish(E_FILE_TOO_LARGE);
         }
         LOGE("Burn vol %{public}s err=%{public}d", prepResult.blockVolId.c_str(), E_BURN_FAILED);
         return  dfx.Finish(E_BURN_FAILED);

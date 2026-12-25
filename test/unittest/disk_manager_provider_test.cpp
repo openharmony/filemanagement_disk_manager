@@ -68,7 +68,7 @@ Disk MakeUsbDisk(const std::string &diskId = "disk-8-1")
 
 #ifdef EDM_ADAPTER_ENABLE
 constexpr const char *EDM_TEST_BURN_OPTIONS =
-    "diskName=testdisk\nburnPath=/data/test.iso\nisIsoImage=true\nburnSpeed=8\nfsType=udf";
+    "diskName=testdisk\nburnPath=/data/test.iso\nisIsoImage=true\nburnSpeed=8\nfsType=iso9660";
 
 Disk MakeCdDisk(const std::string &diskId = "disk-9-1")
 {
@@ -1451,8 +1451,10 @@ HWTEST_F(DiskManagerProviderTest, GetAllDisks_PermissionDenied_001, TestSize.Lev
     DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
     g_accessTokenType = 0;
     g_isSystemApp = false;
+    g_permissionGranted = MOCK_PERMISSION_DENIED;
     std::vector<Disk> disks;
-    EXPECT_EQ(provider.GetAllDisks(disks), E_SYS_APP_PERMISSION_DENIED);
+    EXPECT_EQ(provider.GetAllDisks(disks), E_PERMISSION_DENIED);
+    g_permissionGranted = MOCK_PERMISSION_GRANTED;
     g_accessTokenType = 1;
     g_isSystemApp = true;
     GTEST_LOG_(INFO) << "GetAllDisks_PermissionDenied_001 End";
@@ -1856,8 +1858,10 @@ HWTEST_F(DiskManagerProviderTest, GetAllVolumes_PermissionDenied_001, TestSize.L
     DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
     g_accessTokenType = 0;
     g_isSystemApp = false;
+    g_permissionGranted = MOCK_PERMISSION_DENIED;
     std::vector<VolumeExternal> volumes;
-    EXPECT_EQ(provider.GetAllVolumes(volumes), E_SYS_APP_PERMISSION_DENIED);
+    EXPECT_EQ(provider.GetAllVolumes(volumes), E_PERMISSION_DENIED);
+    g_permissionGranted = MOCK_PERMISSION_GRANTED;
     g_accessTokenType = 1;
     g_isSystemApp = true;
 
@@ -1976,8 +1980,10 @@ HWTEST_F(DiskManagerProviderTest, GetFreeSizeOfVolume_PermissionDenied_001, Test
     DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
     g_accessTokenType = 0;
     g_isSystemApp = false;
+    g_permissionGranted = MOCK_PERMISSION_DENIED;
     int64_t freeSize = 0;
-    EXPECT_EQ(provider.GetFreeSizeOfVolume("uuid-1", freeSize), E_SYS_APP_PERMISSION_DENIED);
+    EXPECT_EQ(provider.GetFreeSizeOfVolume("uuid-1", freeSize), E_PERMISSION_DENIED);
+    g_permissionGranted = MOCK_PERMISSION_GRANTED;
     g_accessTokenType = 1;
     g_isSystemApp = true;
 
@@ -2016,8 +2022,10 @@ HWTEST_F(DiskManagerProviderTest, GetTotalSizeOfVolume_PermissionDenied_001, Tes
     DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
     g_accessTokenType = 0;
     g_isSystemApp = false;
+    g_permissionGranted = MOCK_PERMISSION_DENIED;
     int64_t totalSize = 0;
-    EXPECT_EQ(provider.GetTotalSizeOfVolume("uuid-1", totalSize), E_SYS_APP_PERMISSION_DENIED);
+    EXPECT_EQ(provider.GetTotalSizeOfVolume("uuid-1", totalSize), E_PERMISSION_DENIED);
+    g_permissionGranted = MOCK_PERMISSION_GRANTED;
     g_accessTokenType = 1;
     g_isSystemApp = true;
 
@@ -2094,7 +2102,9 @@ HWTEST_F(DiskManagerProviderTest, Erase_PermissionDenied_001, TestSize.Level0)
     DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
     g_accessTokenType = 0;
     g_isSystemApp = false;
-    EXPECT_EQ(provider.Erase("vol-8-0"), E_SYS_APP_PERMISSION_DENIED);
+    g_permissionGranted = MOCK_PERMISSION_DENIED;
+    EXPECT_EQ(provider.Erase("vol-8-0"), E_PERMISSION_DENIED);
+    g_permissionGranted = MOCK_PERMISSION_GRANTED;
     g_accessTokenType = 1;
     g_isSystemApp = true;
 
@@ -2170,7 +2180,9 @@ HWTEST_F(DiskManagerProviderTest, Burn_PermissionDenied_001, TestSize.Level0)
     DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
     g_accessTokenType = 0;
     g_isSystemApp = false;
-    EXPECT_EQ(provider.Burn("vol-8-0", "{}"), E_SYS_APP_PERMISSION_DENIED);
+    g_permissionGranted = MOCK_PERMISSION_DENIED;
+    EXPECT_EQ(provider.Burn("vol-8-0", "{}"), E_PERMISSION_DENIED);
+    g_permissionGranted = MOCK_PERMISSION_GRANTED;
     g_accessTokenType = 1;
     g_isSystemApp = true;
 
@@ -2246,8 +2258,10 @@ HWTEST_F(DiskManagerProviderTest, GetVolumeOpProcess_PermissionDenied_001, TestS
     DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
     g_accessTokenType = 0;
     g_isSystemApp = false;
+    g_permissionGranted = MOCK_PERMISSION_DENIED;
     int32_t progress = 0;
-    EXPECT_EQ(provider.GetVolumeOpProcess("vol-8-0", progress), E_SYS_APP_PERMISSION_DENIED);
+    EXPECT_EQ(provider.GetVolumeOpProcess("vol-8-0", progress), E_PERMISSION_DENIED);
+    g_permissionGranted = MOCK_PERMISSION_GRANTED;
     g_accessTokenType = 1;
     g_isSystemApp = true;
 
