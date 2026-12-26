@@ -4102,6 +4102,98 @@ HWTEST_F(DiskManagerTest, FormatPartition_TestCase_010, TestSize.Level0)
     EXPECT_EQ(dm.FormatPartition("disk-56-8", 1, params), E_OK);
 }
 
+/**
+ * @tc.name: FormatPartition_TestCase_011
+ * @tc.desc: BuildPartitionDevPath with empty devName: A=false short-circuit, no "p" appended.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, FormatPartition_TestCase_011, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    Disk disk("disk-56-9", SIZE, "", USB_FLAG);
+    dm.OnDiskCreated(disk);
+    dm.OnVolumeCreated(MakeUsbVolume("vol-56-9", "disk-56-9", "uuid-fp-11", UNMOUNTED));
+    PartitionTableInfo info;
+    PartitionInfo pinfo;
+    pinfo.SetPartitionNum(1);
+    info.SetPartitions({pinfo});
+    dm.partitionTableMap_["disk-56-9"] = info;
+    FormatParams params("vfat", true, "volume");
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, FormatPartition(StrEq("/dev/block/1"), _, _, _, _)).WillOnce(Return(ERR_OK));
+    EXPECT_EQ(dm.FormatPartition("disk-56-9", 1, params), E_OK);
+}
+
+/**
+ * @tc.name: FormatPartition_TestCase_012
+ * @tc.desc: BuildPartitionDevPath with devName ending below '0': B=false short-circuit, no "p" appended.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, FormatPartition_TestCase_012, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    Disk disk("disk-56-10", SIZE, "sda-", USB_FLAG);
+    dm.OnDiskCreated(disk);
+    dm.OnVolumeCreated(MakeUsbVolume("vol-56-10", "disk-56-10", "uuid-fp-12", UNMOUNTED));
+    PartitionTableInfo info;
+    PartitionInfo pinfo;
+    pinfo.SetPartitionNum(1);
+    info.SetPartitions({pinfo});
+    dm.partitionTableMap_["disk-56-10"] = info;
+    FormatParams params("vfat", true, "volume");
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, FormatPartition(StrEq("/dev/block/sda-1"), _, _, _, _)).WillOnce(Return(ERR_OK));
+    EXPECT_EQ(dm.FormatPartition("disk-56-10", 1, params), E_OK);
+}
+
+/**
+ * @tc.name: FormatPartition_TestCase_013
+ * @tc.desc: BuildPartitionDevPath with devName ending above '9' but >= '0': C=false, no "p" appended.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, FormatPartition_TestCase_013, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    Disk disk("disk-56-11", SIZE, "nvme0nX", USB_FLAG);
+    dm.OnDiskCreated(disk);
+    dm.OnVolumeCreated(MakeUsbVolume("vol-56-11", "disk-56-11", "uuid-fp-13", UNMOUNTED));
+    PartitionTableInfo info;
+    PartitionInfo pinfo;
+    pinfo.SetPartitionNum(1);
+    info.SetPartitions({pinfo});
+    dm.partitionTableMap_["disk-56-11"] = info;
+    FormatParams params("vfat", true, "volume");
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, FormatPartition(StrEq("/dev/block/nvme0nX1"), _, _, _, _)).WillOnce(Return(ERR_OK));
+    EXPECT_EQ(dm.FormatPartition("disk-56-11", 1, params), E_OK);
+}
+
+/**
+ * @tc.name: FormatPartition_TestCase_014
+ * @tc.desc: BuildPartitionDevPath with devName ending in digit: A=B=C=true, "p" appended before partitionNum.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, FormatPartition_TestCase_014, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    Disk disk("disk-56-12", SIZE, "mmcblk0", USB_FLAG);
+    dm.OnDiskCreated(disk);
+    dm.OnVolumeCreated(MakeUsbVolume("vol-56-12", "disk-56-12", "uuid-fp-14", UNMOUNTED));
+    PartitionTableInfo info;
+    PartitionInfo pinfo;
+    pinfo.SetPartitionNum(1);
+    info.SetPartitions({pinfo});
+    dm.partitionTableMap_["disk-56-12"] = info;
+    FormatParams params("vfat", true, "volume");
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, FormatPartition(StrEq("/dev/block/mmcblk0p1"), _, _, _, _)).WillOnce(Return(ERR_OK));
+    EXPECT_EQ(dm.FormatPartition("disk-56-12", 1, params), E_OK);
+}
+
 HWTEST_F(DiskManagerTest, DestroyVolumeByDiskIdAndPartNum_TestCase_001, TestSize.Level0)
 {
     auto &dm = DiskManager::GetInstance();
@@ -5489,6 +5581,70 @@ HWTEST_F(DiskManagerTest, FormatPartition_FsTypeUnsupported_001, TestSize.Level1
     FormatParams params("ntfs", true, "volume");
     EXPECT_EQ(dm.FormatPartition("disk-provider-4", 1, params), E_PARAMS_INVALID);
     GTEST_LOG_(INFO) << "FormatPartition_FsTypeUnsupported_001 End";
+}
+
+/**
+ * @tc.name: FormatPartition_SD_Mmcblk_001
+ * @tc.desc: SD 卡(mmcblk0)格式化分区时 devPath 拼接 'p' 分隔符，传 /dev/block/mmcblk0p1 给 daemon。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, FormatPartition_SD_Mmcblk_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormatPartition_SD_Mmcblk_001 Start";
+    auto &dm = DiskManager::GetInstance();
+    Disk sdDisk("disk-mmc-1", SIZE, "mmcblk0", SD_FLAG);
+    sdDisk.SetVolumeIds({"vol-mmc-1"});
+    dm.OnDiskCreated(sdDisk);
+    VolumeExternal vol = MakeUsbVolume("vol-mmc-1", "disk-mmc-1", "uuid-mmc-1", UNMOUNTED, EXFAT);
+    vol.SetPartitionNum(1);
+    dm.OnVolumeCreated(vol);
+    PartitionTableInfo info;
+    PartitionInfo pinfo;
+    pinfo.SetPartitionNum(1);
+    info.SetPartitions({pinfo});
+    dm.partitionTableMap_["disk-mmc-1"] = info;
+    FormatParams params("vfat", true, "volume");
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, FormatPartition(StrEq("/dev/block/mmcblk0p1"), _, _, _, _))
+        .WillOnce(Return(ERR_OK));
+    EXPECT_CALL(sdAdapter, ReadMetadata(StrEq("/dev/block/vol-mmc-1"), _, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>("new-uuid-mmc-1"), SetArgReferee<2>("vfat"),
+                        SetArgReferee<3>("new-label-mmc-1"), Return(ERR_OK)));
+    EXPECT_EQ(dm.FormatPartition("disk-mmc-1", 1, params), E_OK);
+    GTEST_LOG_(INFO) << "FormatPartition_SD_Mmcblk_001 End";
+}
+
+/**
+ * @tc.name: FormatPartition_USB_Sda_001
+ * @tc.desc: U 盘(sda)格式化分区时 devPath 不加 'p'，传 /dev/block/sda1 给 daemon。
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, FormatPartition_USB_Sda_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormatPartition_USB_Sda_001 Start";
+    auto &dm = DiskManager::GetInstance();
+    Disk usbDisk("disk-sda-1", SIZE, "sda", USB_FLAG);
+    usbDisk.SetVolumeIds({"vol-sda-1"});
+    dm.OnDiskCreated(usbDisk);
+    VolumeExternal vol = MakeUsbVolume("vol-sda-1", "disk-sda-1", "uuid-sda-1", UNMOUNTED, EXFAT);
+    vol.SetPartitionNum(1);
+    dm.OnVolumeCreated(vol);
+    PartitionTableInfo info;
+    PartitionInfo pinfo;
+    pinfo.SetPartitionNum(1);
+    info.SetPartitions({pinfo});
+    dm.partitionTableMap_["disk-sda-1"] = info;
+    FormatParams params("vfat", true, "volume");
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, FormatPartition(StrEq("/dev/block/sda1"), _, _, _, _))
+        .WillOnce(Return(ERR_OK));
+    EXPECT_CALL(sdAdapter, ReadMetadata(StrEq("/dev/block/vol-sda-1"), _, _, _))
+        .WillOnce(DoAll(SetArgReferee<1>("new-uuid-sda-1"), SetArgReferee<2>("vfat"),
+                        SetArgReferee<3>("new-label-sda-1"), Return(ERR_OK)));
+    EXPECT_EQ(dm.FormatPartition("disk-sda-1", 1, params), E_OK);
+    GTEST_LOG_(INFO) << "FormatPartition_USB_Sda_001 End";
 }
 
 /*

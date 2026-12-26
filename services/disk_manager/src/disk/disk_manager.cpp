@@ -108,6 +108,16 @@ std::string NormalizeDiskBlockPath(const std::string &diskPath)
     return std::string(DEV_BLOCK_PREFIX) + diskPath;
 }
 
+std::string BuildPartitionDevPath(const std::string &devName, int32_t partitionNum)
+{
+    std::string partDevName = devName;
+    if (!devName.empty() && devName.back() >= '0' && devName.back() <= '9') {
+        partDevName += "p";
+    }
+    partDevName += std::to_string(partitionNum);
+    return std::string(DEV_BLOCK_PREFIX) + partDevName;
+}
+
 constexpr int32_t TRUE_LEN = 5;
 constexpr int32_t RD_ENABLE_LENGTH = 255;
 const int32_t MTP_DEVICE_NAME_LEN = 512;
@@ -2874,7 +2884,7 @@ int32_t DiskManager::FormatPartition(const std::string &diskId, int32_t partitio
         }
         for (const auto &item : tblIt->second.GetPartitions()) {
             if (item.GetPartitionNum() == partitionNum) {
-                devPath = disk.GetSysPath() + std::to_string(partitionNum);
+                devPath = BuildPartitionDevPath(disk.GetDevName(), partitionNum);
                 break;
             }
         }
