@@ -192,6 +192,16 @@ void VolumeExternal::SetSizeLimit(uint64_t sizeLimit)
     sizeLimit_ = sizeLimit;
 }
 
+void VolumeExternal::SetOddBusy(bool isBusy)
+{
+    isOddBusy_ = isBusy;
+}
+
+bool VolumeExternal::IsOddBusy() const
+{
+    return isOddBusy_;
+}
+
 VolumeExternal *VolumeExternal::Unmarshalling(Parcel &parcel)
 {
     std::unique_ptr<VolumeCore> volumeCorePtr(VolumeCore::Unmarshalling(parcel));
@@ -214,6 +224,7 @@ VolumeExternal *VolumeExternal::Unmarshalling(Parcel &parcel)
     obj->mountFlag_ = parcel.ReadBool();
     obj->offset_ = parcel.ReadUint64();
     obj->sizeLimit_ = parcel.ReadUint64();
+    obj->isOddBusy_ = parcel.ReadBool();
     return obj;
 }
 
@@ -264,6 +275,10 @@ bool VolumeExternal::Marshalling(Parcel &parcel) const
     }
 
     if (!parcel.WriteUint64(sizeLimit_)) {
+        return false;
+    }
+
+    if (!parcel.WriteBool(isOddBusy_)) {
         return false;
     }
 

@@ -99,6 +99,22 @@ struct BurnReportParams {
     int64_t eventId = BURN_REPORT_EVENT_ID;
 };
 
+void ApplyOddBusyInfo(VolumeExternal &volExternal, bool isOddBusy,
+                      const std::string &callerBundle, int32_t callerUserId)
+{
+    volExternal.SetOddBusy(isOddBusy);
+    json root = json::parse(volExternal.GetExtraInfo(), nullptr, false);
+    if (!root.is_object()) {
+        root = json::object();
+    }
+    root["isBusy"] = isOddBusy;
+    if (isOddBusy && !callerBundle.empty()) {
+        root["callerBundle"] = callerBundle;
+        root["callerUserId"] = callerUserId;
+    }
+    volExternal.SetExtraInfo(root.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
+}
+
 std::string NormalizeDiskBlockPath(const std::string &diskPath)
 {
     if (diskPath.size() > std::char_traits<char>::length(DEV_BLOCK_PREFIX) &&
@@ -379,6 +395,32 @@ std::string ResolveQueryUsbIsInUseMountPath(const VolumeExternal &volExternal, b
         return std::string(EXTERNAL_MOUNT_ROOT) + fsUuid;
     }
     return "";
+}
+
+int32_t ConvertBurnDaemonErr(int32_t err, const std::string &blockVolId)
+{
+    if (err == E_BURN_NOSPC) {
+        LOGE("Burn vol %{public}s no space left on device", blockVolId.c_str());
+        return E_BURN_NOSPC;
+    }
+    if (err == E_FILE_TOO_LARGE) {
+        LOGE("Burn vol %{public}s file too large", blockVolId.c_str());
+        return E_FILE_TOO_LARGE;
+    }
+    if (err == E_NOT_SUPPORT) {
+        LOGE("Burn vol %{public}s not support", blockVolId.c_str());
+        return E_NOT_SUPPORT;
+    }
+    if (err == E_DISC_CLOSE_NOT_SUPPORTED) {
+        LOGE("Burn vol %{public}s disc close not supported", blockVolId.c_str());
+        return E_DISC_CLOSE_NOT_SUPPORTED;
+    }
+    if (err == E_PARAMS_INVALID) {
+        LOGE("Burn vol %{public}s invalid burn options", blockVolId.c_str());
+        return E_PARAMS_INVALID;
+    }
+    LOGE("Burn vol %{public}s err=%{public}d", blockVolId.c_str(), err);
+    return E_BURN_FAILED;
 }
 } // namespace
 
@@ -1695,12 +1737,20 @@ int32_t DiskManager::GetAllVolumes(std::vector<VolumeExternal> &out)
 {
     std::shared_lock<std::shared_mutex> diskReadLock(diskMapMutex_);
     std::shared_lock<std::shared_mutex> volReadLock(volumeMapMutex_);
+    std::shared_lock<std::shared_mutex> oddLock(oddMutex_, std::try_to_lock);
+    const bool isOddBusy = !oddLock.owns_lock();
+    std::string busyCallerBundle;
+    int32_t busyCallerUserId = 0;
+    if (isOddBusy) {
+        GetOddBusyCallerInfo(busyCallerBundle, busyCallerUserId);
+    }
     std::vector<VolumeExternal> result;
     std::vector<std::string> dvdDiskIds;
     for (auto it = volumeMap_.begin(); it != volumeMap_.end(); ++it) {
         VolumeExternal volExternal = it->second;
         if (volExternal.GetFsType() == UDF || volExternal.GetFsType() == ISO9660) {
             dvdDiskIds.push_back(volExternal.GetDiskId());
+            ApplyOddBusyInfo(volExternal, isOddBusy, busyCallerBundle, busyCallerUserId);
         }
         result.push_back(volExternal);
     }
@@ -1718,6 +1768,7 @@ int32_t DiskManager::GetAllVolumes(std::vector<VolumeExternal> &out)
         VolumeCore core("0", CD_FLAG, disk.GetDiskId(), MOUNTED, "udf", disk.GetExtraInfo());
         VolumeExternal volExternal(core);
         volExternal.SetFsType(volExternal.GetFsTypeByStr("udf"));
+        ApplyOddBusyInfo(volExternal, isOddBusy, busyCallerBundle, busyCallerUserId);
         std::string discType = GetDriverType(disk.GetExtraInfo());
         volExternal.SetDescription(discType.empty() ? "DVD RW" : discType);
         result.push_back(volExternal);
@@ -2015,15 +2066,17 @@ int32_t DiskManager::GetTotalSizeOfVolume(const std::string &volumeUuid, int64_t
     return DiskManagerErrNo::E_OK;
 }
 
-int32_t DiskManager::Erase(const std::string &volumeId)
+int32_t DiskManager::Erase(const std::string &volumeId, const std::string &callerBundle,
+                           int32_t callerUserId)
 {
     IpcDfxScope dfx("DiskManager::Erase", DFX_STAGE_ERASE, VolumeOpType::ERASE,
                     VolumeReportInfo().WithVolumeId(volumeId));
     std::unique_lock<std::shared_mutex> oddLock(oddMutex_, std::try_to_lock);
     if (!oddLock.owns_lock()) {
         LOGE("Erase vol %{public}s concurrent erase not supported", volumeId.c_str());
-        return dfx.Finish(E_ERASE_FAILED);
+        return dfx.Finish(E_OPTICAL_DRIVE_BUSY);
     }
+    SetOddBusyCallerInfo(callerBundle, callerUserId);
     std::string blockVolId;
     std::string diskId;
     std::string fsType;
@@ -2274,7 +2327,7 @@ int32_t DiskManager::CheckBurnOptionsValid(const BurnPrepareResult &prepResult,
     }
     if (burnFsType == "udf" && !isEmptyDisc) {
         LOGE("Burn UDF incremental burn not supported, disc is not empty");
-        return E_BURN_FAILED;
+        return E_INCREMENTAL_BURN_NOT_SUPPORTED;
     }
     LOGI("CheckBurnOptionsValid exit OK");
     return E_OK;
@@ -2302,8 +2355,9 @@ int32_t DiskManager::Burn(const std::string &volumeId, const std::string &burnOp
     std::unique_lock<std::shared_mutex> oddLock(oddMutex_, std::try_to_lock);
     if (!oddLock.owns_lock()) {
         LOGE("Burn vol %{public}s concurrent burn not supported", volumeId.c_str());
-        return dfx.Finish(E_BURN_FAILED);
+        return dfx.Finish(E_OPTICAL_DRIVE_BUSY);
     }
+    SetOddBusyCallerInfo(callerBundle, callerUserId);
     BurnPrepareResult prepResult;
     int32_t prepErr = PrepareBurn(volumeId, burnOptions, callerUserId, prepResult);
     if (prepErr == EDM_BURN_DENIED_MARK) {
@@ -2329,18 +2383,23 @@ int32_t DiskManager::Burn(const std::string &volumeId, const std::string &burnOp
     int32_t reportRet = ReportBurnSecurityInfo(reportParams);
     LOGI("Burn result: reportResult=%{public}d", reportRet);
     if (err != ERR_OK) {
-        if (err == E_BURN_NOSPC) {
-            LOGE("Burn vol %{public}s no space left on device", prepResult.blockVolId.c_str());
-            return  dfx.Finish(E_BURN_NOSPC);
-        }
-        if (err == E_FILE_TOO_LARGE) {
-            LOGE("Burn vol %{public}s file too large", prepResult.blockVolId.c_str());
-            return  dfx.Finish(E_FILE_TOO_LARGE);
-        }
-        LOGE("Burn vol %{public}s err=%{public}d", prepResult.blockVolId.c_str(), E_BURN_FAILED);
-        return  dfx.Finish(E_BURN_FAILED);
+        return dfx.Finish(ConvertBurnDaemonErr(err, prepResult.blockVolId));
     }
     return  dfx.Finish(DiskManagerErrNo::E_OK);
+}
+
+void DiskManager::SetOddBusyCallerInfo(const std::string &callerBundle, int32_t callerUserId)
+{
+    std::lock_guard<std::mutex> lock(oddBusyInfoMutex_);
+    oddBusyCallerBundle_ = callerBundle;
+    oddBusyCallerUserId_ = callerUserId;
+}
+
+void DiskManager::GetOddBusyCallerInfo(std::string &callerBundle, int32_t &callerUserId) const
+{
+    std::lock_guard<std::mutex> lock(oddBusyInfoMutex_);
+    callerBundle = oddBusyCallerBundle_;
+    callerUserId = oddBusyCallerUserId_;
 }
 
 int32_t DiskManager::GetVolumeOpProcess(const std::string &volumeId, int32_t &progressPct)

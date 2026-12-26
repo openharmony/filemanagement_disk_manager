@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,8 +17,7 @@
  * @addtogroup VolumeManager
  * @{
  *
- * @brief Provides APIs for managing optical drives, including burn, erase,
- *        and property query capabilities.
+ * @brief Provides system external disk management APIs.
  *
  * @since 26.1.0
  */
@@ -28,9 +27,10 @@
  *
  * @brief Defines the APIs for the volume manager module.
  *
+ * @syscap SystemCapability.FileManagement.StorageService.Volume
+ * @include <filemanagement/volumemanager/oh_volume_manager.h>
  * @library libohvolumemanager.so
  * @kit CoreFileKit
- * @syscap SystemCapability.FileManagement.StorageService.Volume
  * @since 26.1.0
  */
 
@@ -38,7 +38,6 @@
 #define FILEMANAGEMENT_KIT_OH_VOLUME_MANAGER_H
 
 #include <stdbool.h>
-#include <stddef.h>
 #include <stdint.h>
 
 #include "volume_manager_error_code.h"
@@ -52,201 +51,346 @@ extern "C" {
  *
  * @since 26.1.0
  */
-typedef enum VolumeManager_DiskType {
-    /** SD card. */
-    VOLUME_MANAGER_SD_CARD = 1,
-    /** USB flash drive. */
-    VOLUME_MANAGER_USB_FLASH = 2,
-    /** CD/DVD/BD optical drive. */
-    VOLUME_MANAGER_CD_DVD_BD = 3,
-    /** Unknown disk type. */
-    VOLUME_MANAGER_UNKNOWN_DISK_TYPE = 255,
-} VolumeManager_DiskType;
+typedef enum OH_VolumeManager_DiskType {
+    /**
+     * @brief SD card type recognized by the built-in card slot of the device.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_SD_CARD = 1,
+    /**
+     * @brief Flash disks such as USB flash drives and portable hard drives connected
+     *     through interfaces such as USB/Type-C.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_USB_FLASH = 2,
+    /**
+     * @brief CD/DVD/BD optical drive.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_CD_DVD_BD = 3,
+    /**
+     * @brief Unknown disk type.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_UNKNOWN_DISK_TYPE = 255,
+} OH_VolumeManager_DiskType;
 
 /**
  * @brief Enumerates the volume mount states.
  *
  * @since 26.1.0
  */
-typedef enum VolumeManager_State {
-    /** The volume is unmounted. */
-    VOLUME_MANAGER_UNMOUNTED = 0,
-    /** The volume is being checked. */
-    VOLUME_MANAGER_CHECKING = 1,
-    /** The volume is mounted. */
-    VOLUME_MANAGER_MOUNTED = 2,
-    /** The volume is being ejected. */
-    VOLUME_MANAGER_EJECTING = 3,
-    /** The volume is busy. */
-    VOLUME_MANAGER_BUSY = 4,
-} VolumeManager_State;
+typedef enum OH_VolumeManager_State {
+    /**
+     * @brief The volume is unmounted.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_UNMOUNTED = 0,
+    /**
+     * @brief The volume is being checked.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_CHECKING = 1,
+    /**
+     * @brief The volume is mounted.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_MOUNTED = 2,
+    /**
+     * @brief The volume is being ejected.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_EJECTING = 3,
+    /**
+     * @brief The volume is busy.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_BUSY = 4,
+} OH_VolumeManager_State;
 
 /**
  * @brief Defines the disk information.
  *
  * @since 26.1.0
  */
-typedef struct VolumeManager_Disk {
-    /** Disk ID, in the format of disk-{major}-{minor}. */
+typedef struct OH_VolumeManager_Disk {
+    /**
+     * @brief Disk ID, in the format of disk-{major}-{minor}.
+     *
+     * @since 26.1.0
+     */
     char *diskId;
-    /** Disk type. For details, see {@link VolumeManager_DiskType}. */
-    VolumeManager_DiskType type;
-    /** List of volume IDs under this disk. */
+    /**
+     * @brief Disk type. For details, see {@link OH_VolumeManager_DiskType}.
+     *
+     * @since 26.1.0
+     */
+    OH_VolumeManager_DiskType type;
+    /**
+     * @brief List of volume IDs under this disk.
+     *
+     * @since 26.1.0
+     */
     const char **volumeIds;
-    /** Number of elements in the volume ID list. */
+    /**
+     * @brief Number of elements in the volume ID list.
+     *
+     * @since 26.1.0
+     */
     uint32_t volumeIdsCount;
-    /** Bus number. */
+    /**
+     * @brief Bus number.
+     *
+     * @since 26.1.0
+     */
     uint32_t busNum;
-    /** Device address. */
+    /**
+     * @brief Device address.
+     *
+     * @since 26.1.0
+     */
     uint32_t devAddress;
-    /** Optical drive info in JSON format. Example: {"MaxBurnSpeed":"64X", "DriveType":"external"} */
+    /**
+     * @brief Optical drive info in JSON format.
+     *     Example: {"MaxBurnSpeed":"64X", "DriveType":"external"}
+     *
+     * @since 26.1.0
+     */
     char *opticalDriveInfo;
-} VolumeManager_Disk;
+} OH_VolumeManager_Disk;
 
 /**
  * @brief Defines the volume information.
  *
  * @since 26.1.0
  */
-typedef struct VolumeManager_Volume {
-    /** Volume ID, in the format of vol-{major}-{minor}. */
+typedef struct OH_VolumeManager_Volume {
+    /**
+     * @brief Volume ID, in the format of vol-{major}-{minor}.
+     *
+     * @since 26.1.0
+     */
     char *volumeId;
-    /** Disk ID that the volume belongs to. */
+    /**
+     * @brief Disk ID that the volume belongs to.
+     *
+     * @since 26.1.0
+     */
     char *diskId;
-    /** Volume description. */
+    /**
+     * @brief Volume description.
+     *
+     * @since 26.1.0
+     */
     char *description;
-    /** Volume mount state. For details, see {@link VolumeManager_State}. */
-    VolumeManager_State state;
-    /** File system type, such as "udf" or "iso9660". */
+    /**
+     * @brief Volume mount state. For details, see {@link OH_VolumeManager_State}.
+     *
+     * @since 26.1.0
+     */
+    OH_VolumeManager_State state;
+    /**
+     * @brief File system type, such as "udf" or "iso9660".
+     *
+     * @since 26.1.0
+     */
     char *fsType;
-    /** Mount path. */
+    /**
+     * @brief Mount path.
+     *
+     * @since 26.1.0
+     */
     char *path;
-    /** Total capacity of the volume, in bytes. */
+    /**
+     * @brief Total capacity of the volume, in bytes.
+     *
+     * @since 26.1.0
+     */
     uint64_t totalSize;
-    /** Free capacity of the volume, in bytes. */
+    /**
+     * @brief Free capacity of the volume, in bytes.
+     *
+     * @since 26.1.0
+     */
     uint64_t freeSize;
-    /** Optical disc info in JSON format.
-     *  Example: {"DiscType":"CD", "SupportSpeed":["8","16","24"],
-     *            "IsEmptyDisc":true, "DiscCloseStatus":1, "FsVersion":"udf2.01"} */
+    /**
+     * @brief Optical disc info in JSON format.
+     *     Example: {"DiscType":"CD-R", "SupportSpeed":["8","16","24"],
+     *               "IsEmptyDisc":true, "DiscCloseStatus":1, "FsVersion":"udf1.02"}
+     *
+     * @since 26.1.0
+     */
     char *opticalDiscInfo;
-} VolumeManager_Volume;
+} OH_VolumeManager_Volume;
 
 /**
  * @brief Defines the burn options.
  *
  * @since 26.1.0
  */
-typedef struct VolumeManager_BurnOption {
-    /** Source path for burning. Must be non-null and non-empty. */
+typedef struct OH_VolumeManager_BurnOption {
+    /**
+     * @brief Source path for burning. Must be non-null and non-empty.
+     *
+     * @since 26.1.0
+     */
     char *burnPath;
-    /** Target file system type, such as "udf" or "iso9660". */
+    /**
+     * @brief Target file system type, such as "udf" or "iso9660".
+     *
+     * @since 26.1.0
+     */
     char *fsType;
-    /** Burn speed, such as "4x" or "16x". NULL means auto. */
+    /**
+     * @brief Burn speed, such as "2.4" or "4", which indicates the burn speed multiplier.
+     *
+     * @since 26.1.0
+     */
     char *burnSpeed;
-    /** Whether the source is an ISO image. */
+    /**
+     * @brief Whether to burn using an ISO image.
+     *
+     * @since 26.1.0
+     */
     bool isIsoImage;
-    /** Whether to seal (finalize) the disc after burning. */
+    /**
+     * @brief Whether to seal (finalize) the disc after burning.
+     *
+     * @since 26.1.0
+     */
     bool isCloseDisc;
-    /** Whether to verify content consistency after burning. */
+    /**
+     * @brief Whether to verify content consistency after burning.
+     *
+     * @since 26.1.0
+     */
     bool isVerifyBurn;
-    /** Burn description. Max 32 bytes. */
+    /**
+     * @brief Disc name. The maximum length is 32 bytes.
+     *
+     * @since 26.1.0
+     */
     char *description;
-    /** File system version. Can be NULL. */
-    char *fsVersion;
-} VolumeManager_BurnOption;
+} OH_VolumeManager_BurnOption;
 
 /**
- * @brief Gets all disks (including optical drives).
+ * @brief Gets information about all external disk devices.
  *
+ * @permission ohos.permission.GET_STORAGE_VOLUME_INFO
  * @param disk [out] Output parameter. Returns the disk array.
- *        The memory is allocated by the API and must be released
- *        by calling {@link OH_VolumeManager_FreeDisks}.
+ *     The memory is allocated by the API and must be released
+ *     by calling {@link OH_VolumeManager_FreeDisks}.
  * @param count [out] Output parameter. Returns the number of disks.
- * @return Returns {@link VOLUME_MANAGER_OK} if the operation is successful;
- *     <br>returns {@link VOLUME_MANAGER_PERMISSION_DENIED} if permission denied;
- *     <br>returns {@link VOLUME_MANAGER_INVALID_ARG} if disk or count is NULL;
- *     <br>returns {@link VOLUME_MANAGER_IPC_FAILED} if IPC error occurs;
- *     <br>returns {@link VOLUME_MANAGER_UNKNOWN_ERROR} for other errors.
- * @permission ohos.permission.GET_STORAGE_VOLUME_INFO
+ * @return <ul><li>{@link OH_VOLUME_MANAGER_OK} - Operation successful.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_PERMISSION_DENIED} - Permission denied.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_INVALID_ARG} - disk or count is NULL.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_IPC_FAILED} - IPC error occurs.</li>
+ *     </ul>
  * @since 26.1.0
  */
-VolumeManager_ErrorCode OH_VolumeManager_GetAllDisks(VolumeManager_Disk **disk, size_t *count);
+OH_VolumeManager_ErrorCode OH_VolumeManager_GetAllDisks(OH_VolumeManager_Disk **disk, uint32_t *count);
 
 /**
- * @brief Gets all volumes (including optical discs).
+ * @brief Gets volume information of all external storage.
  *
+ * @permission ohos.permission.GET_STORAGE_VOLUME_INFO
  * @param volume [out] Output parameter. Returns the volume array.
- *        The memory is allocated by the API and must be released
- *        by calling {@link OH_VolumeManager_FreeVolumes}.
+ *     The memory is allocated by the API and must be released
+ *     by calling {@link OH_VolumeManager_FreeVolumes}.
  * @param count [out] Output parameter. Returns the number of volumes.
- * @return Returns {@link VOLUME_MANAGER_OK} if the operation is successful;
- *     <br>returns {@link VOLUME_MANAGER_PERMISSION_DENIED} if permission denied;
- *     <br>returns {@link VOLUME_MANAGER_INVALID_ARG} if volume or count is NULL;
- *     <br>returns {@link VOLUME_MANAGER_IPC_FAILED} if IPC error occurs;
- *     <br>returns {@link VOLUME_MANAGER_UNKNOWN_ERROR} for other errors.
- * @permission ohos.permission.GET_STORAGE_VOLUME_INFO
+ * @return <ul><li>{@link OH_VOLUME_MANAGER_OK} - Operation successful.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_PERMISSION_DENIED} - Permission denied.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_INVALID_ARG} - volume or count is NULL.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_IPC_FAILED} - IPC error occurs.</li>
+ *     </ul>
  * @since 26.1.0
  */
-VolumeManager_ErrorCode OH_VolumeManager_GetAllVolumes(VolumeManager_Volume **volume, size_t *count);
+OH_VolumeManager_ErrorCode OH_VolumeManager_GetAllVolumes(OH_VolumeManager_Volume **volume, uint32_t *count);
 
 /**
- * @brief Burns data to an optical disc.
+ * @brief Burns data to the specified optical disc volume device.
  *
- * @param volumeId [in] Volume ID of the target optical disc. Must be non-null.
- * @param option [in] Burn options. For details, see {@link VolumeManager_BurnOption}.
- * @param callback [in] Progress callback function. Called with a progress percentage
- *        (0-100) during the burn process. Must be non-null.
- * @return Returns {@link VOLUME_MANAGER_OK} if the operation is successful;
- *     <br>returns {@link VOLUME_MANAGER_PERMISSION_DENIED} if permission denied;
- *     <br>returns {@link VOLUME_MANAGER_INVALID_ARG} if parameters are invalid;
- *     <br>returns {@link VOLUME_MANAGER_IPC_FAILED} if IPC error occurs;
- *     <br>returns {@link VOLUME_MANAGER_NOT_SUPPORTED} if the file system is not supported;
- *     <br>returns {@link VOLUME_MANAGER_UNMOUNT_FAILED} if unmount fails before burn;
- *     <br>returns {@link VOLUME_MANAGER_INVALID_INPUT} if burnOptions are invalid or volume not found;
- *     <br>returns {@link VOLUME_MANAGER_BURN_FAILED} if the burn operation fails (including concurrent burn);
- *     <br>returns {@link VOLUME_MANAGER_FILE_TOO_LARGE} if a file exceeds the 4GB limit;
- *     <br>returns {@link VOLUME_MANAGER_INSUFFICIENT_SPACE} if disc space is insufficient;
- *     <br>returns {@link VOLUME_MANAGER_UNKNOWN_ERROR} for other errors.
  * @permission ohos.permission.GET_STORAGE_VOLUME_INFO
+ * @param volumeId [in] Volume ID of the target optical disc. Must be non-null.
+ * @param option [in] Burn options. For details, see {@link OH_VolumeManager_BurnOption}.
+ * @param callback [in] Progress callback function. Called with a progress percentage
+ *     (0-100) during the burn process. Must be non-null.
+ * @return <ul><li>{@link OH_VOLUME_MANAGER_OK} - Operation successful.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_PERMISSION_DENIED} - Permission denied.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_INVALID_ARG} - Parameters are invalid.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_DEVICE_NOT_SUPPORT} - The current device does not support this function.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_IPC_FAILED} - IPC error occurs.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_NOT_SUPPORTED} - Unsupported file system.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_INVALID_INPUT} - Input parameter verification failed.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_BURN_FAILED} - The burn operation fails.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_UNSUPPORTED_DISC_TYPE} - The disc type is not supported.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_DISC_CLOSE_NOT_SUPPORTED} - The disc type does not support closing
+ *         a first-time or incremental burn.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_INCREMENTAL_BURN_NOT_SUPPORTED} - The file system of the optical disc
+ *         does not support incremental burning.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_OPTICAL_DRIVE_BUSY} - The optical drive device is busy.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_FILE_TOO_LARGE} - The burn function does not support a single file
+ *         exceeding the 4GB size limit.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_INSUFFICIENT_SPACE} - The remaining space on the optical disc is insufficient.</li>
+ *     </ul>
  * @since 26.1.0
  */
-VolumeManager_ErrorCode OH_VolumeManager_Burn(const char *volumeId,
-    const VolumeManager_BurnOption option, void (*callback)(uint32_t burnProcess));
+OH_VolumeManager_ErrorCode OH_VolumeManager_Burn(const char *volumeId,
+    const OH_VolumeManager_BurnOption option, void (*callback)(uint32_t burnProcess));
 
 /**
  * @brief Erases a rewritable optical disc.
  *
- * @param volumeId [in] Volume ID of the target optical disc. Must be non-null.
- * @return Returns {@link VOLUME_MANAGER_OK} if the operation is successful;
- *     <br>returns {@link VOLUME_MANAGER_PERMISSION_DENIED} if permission denied;
- *     <br>returns {@link VOLUME_MANAGER_INVALID_ARG} if volumeId is NULL;
- *     <br>returns {@link VOLUME_MANAGER_IPC_FAILED} if IPC error occurs;
- *     <br>returns {@link VOLUME_MANAGER_NOT_SUPPORTED} if the file system is not supported;
- *     <br>returns {@link VOLUME_MANAGER_INVALID_INPUT} if volumeId is invalid or not found;
- *     <br>returns {@link VOLUME_MANAGER_ERASE_FAILED} if the erase operation fails;
- *     <br>returns {@link VOLUME_MANAGER_UNKNOWN_ERROR} for other errors.
  * @permission ohos.permission.GET_STORAGE_VOLUME_INFO
+ * @param volumeId [in] Volume ID of the target optical disc. Must be non-null.
+ * @return <ul><li>{@link OH_VOLUME_MANAGER_OK} - Operation successful.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_PERMISSION_DENIED} - Permission denied.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_INVALID_ARG} - volumeId is NULL.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_DEVICE_NOT_SUPPORT} - The current device does not support this function.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_IPC_FAILED} - IPC error occurs.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_INVALID_INPUT} - volumeId is invalid or not found.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_ERASE_FAILED} - The erase operation fails.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_OPTICAL_DRIVE_BUSY} - The optical drive device is busy.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_UNSUPPORTED_DISC_TYPE} - The disc type is not supported.</li>
+ *     </ul>
  * @since 26.1.0
  */
-VolumeManager_ErrorCode OH_VolumeManager_Erase(const char *volumeId);
+OH_VolumeManager_ErrorCode OH_VolumeManager_Erase(const char *volumeId);
 
 /**
  * @brief Frees the memory of a disk array allocated by {@link OH_VolumeManager_GetAllDisks}.
  *
  * @param disk [in] Pointer to the disk array to free.
- * @param count [in] Number of elements in the array.
+ * @param count [in] Number of elements in the array. Must be the count returned by
+ *     {@link OH_VolumeManager_GetAllDisks}.
+ * @return <ul><li>{@link OH_VOLUME_MANAGER_OK} - The memory is freed successfully.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_INVALID_ARG} - disk is NULL. No memory is released.</li>
+ *     </ul>
  * @since 26.1.0
  */
-void OH_VolumeManager_FreeDisks(VolumeManager_Disk *disk, size_t count);
+OH_VolumeManager_ErrorCode OH_VolumeManager_FreeDisks(OH_VolumeManager_Disk *disk, uint32_t count);
 
 /**
  * @brief Frees the memory of a volume array allocated by {@link OH_VolumeManager_GetAllVolumes}.
  *
  * @param volume [in] Pointer to the volume array to free.
- * @param count [in] Number of elements in the array.
+ * @param count [in] Number of elements in the array. Must be the count returned by
+ *     {@link OH_VolumeManager_GetAllVolumes}.
+ * @return <ul><li>{@link OH_VOLUME_MANAGER_OK} - The memory is freed successfully.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_INVALID_ARG} - volume is NULL. No memory is released.</li>
+ *     </ul>
  * @since 26.1.0
  */
-void OH_VolumeManager_FreeVolumes(VolumeManager_Volume *volume, size_t count);
+OH_VolumeManager_ErrorCode OH_VolumeManager_FreeVolumes(OH_VolumeManager_Volume *volume, uint32_t count);
 
 #ifdef __cplusplus
 }

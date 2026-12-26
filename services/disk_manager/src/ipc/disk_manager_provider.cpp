@@ -783,7 +783,9 @@ int32_t DiskManagerProvider::Erase(const std::string &volumeId)
         LOGE("Erase: volumeId is invalid");
         return E_PARAMS_INVALID;
     }
-    const int32_t err = DiskManager::GetInstance().Erase(volumeId);
+    std::string callerBundle = IpcCallerAuth::GetCallingBundleOrNativeProcessName();
+    int32_t callerUserId = IpcCallerAuth::GetCallingUserId();
+    const int32_t err = DiskManager::GetInstance().Erase(volumeId, callerBundle, callerUserId);
     LOGW("Erase volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
     return err;
 }

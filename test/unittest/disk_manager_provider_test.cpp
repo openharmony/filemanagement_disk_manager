@@ -5205,7 +5205,7 @@ HWTEST_F(DiskManagerProviderTest, Erase_AppWhitelistDenied_001, TestSize.Level0)
     ASSERT_EQ(dm.OnVolumeCreated(MakeUdfVolume("vol-7-903", "disk-7-903", "uuid-edm-erase-deny")), E_OK);
 
     EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Erase(_)).Times(0);
-    EXPECT_EQ(dm.Erase("vol-7-903"), E_NOT_SUPPORT);
+    EXPECT_EQ(dm.Erase("vol-7-903", "com.ohos.test", 100), E_NOT_SUPPORT);
     EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockLastControlType(), ODD_CONTROL_TYPE_ERASE);
     EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockLastAppIdentifier(), "app-oddedm");
 }
@@ -5221,7 +5221,7 @@ HWTEST_F(DiskManagerProviderTest, Erase_AppWhitelistAllowed_001, TestSize.Level0
 
     EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Erase(_)).WillOnce(Return(ERR_OK));
     EXPECT_CALL(MockStorageDaemonAdapter::GetInstance(), Eject(_)).WillOnce(Return(ERR_OK));
-    EXPECT_EQ(dm.Erase("vol-7-904"), E_OK);
+    EXPECT_EQ(dm.Erase("vol-7-904", "com.ohos.test", 100), E_OK);
     EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockLastControlType(), ODD_CONTROL_TYPE_ERASE);
     EXPECT_EQ(OHOS::EDM::ApplicationManagerProxy::MockCallCount(), 1);
 }

@@ -52,6 +52,8 @@ constexpr int32_t BURN_RAW_WRITE_DONE = 100;
 constexpr int32_t BURN_RAW_VERIFY_STAGE = 101;
 constexpr uint32_t BURN_PROGRESS_COMPLETE = 100;
 constexpr uint32_t BURN_PROGRESS_MAX_BEFORE_DONE = 99;
+constexpr uint32_t BURN_PHASE_TOTAL = 100;
+constexpr uint32_t BURN_VERIFY_BASE_PROGRESS = 90;
 constexpr int32_t BURN_PROGRESS_FINISH_STEP_MS = 30;
 constexpr int32_t BURN_PROGRESS_FINISH_MIN_MS = 400;
 constexpr int32_t BURN_PROGRESS_FINISH_MAX_MS = 2000;
@@ -61,38 +63,36 @@ constexpr int32_t VERIFY_PROGRESS_CD_DURATION_MS = 5 * 60 * 1000;
 constexpr int32_t VERIFY_PROGRESS_DVD_DURATION_MS = 10 * 60 * 1000;
 #endif
 
-const std::unordered_map<int32_t, VolumeManager_ErrorCode> g_errCodeTable {
-    { OHOS::DiskManager::E_OK,                         VOLUME_MANAGER_OK },
-    { OHOS::DiskManager::E_PERMISSION_DENIED,          VOLUME_MANAGER_PERMISSION_DENIED },
-    { OHOS::DiskManager::E_SYS_APP_PERMISSION_DENIED,  VOLUME_MANAGER_PERMISSION_DENIED },
-    { OHOS::DiskManager::E_PARAMS_INVALID,             VOLUME_MANAGER_INVALID_INPUT },
-    { OHOS::DiskManager::E_NON_EXIST,                  VOLUME_MANAGER_NO_SUCH_OBJECT },
-    { OHOS::DiskManager::E_NOT_SUPPORT,                VOLUME_MANAGER_NOT_SUPPORTED },
-    { OHOS::DiskManager::E_VOL_STATE,                  VOLUME_MANAGER_INCORRECT_STATE },
-    { OHOS::E_VOL_UMOUNT_ERR,                          VOLUME_MANAGER_UNMOUNT_FAILED },
-    { OHOS::DiskManager::E_SA_IS_NULLPTR,              VOLUME_MANAGER_IPC_FAILED },
-    { OHOS::DiskManager::E_REMOTE_IS_NULLPTR,          VOLUME_MANAGER_IPC_FAILED },
-    { OHOS::DiskManager::E_SERVICE_IS_NULLPTR,         VOLUME_MANAGER_IPC_FAILED },
-    { OHOS::E_WRITE_PARCEL_ERR,                        VOLUME_MANAGER_IPC_FAILED },
-    { OHOS::E_WRITE_REPLY_ERR,                         VOLUME_MANAGER_IPC_FAILED },
-    { OHOS::E_WRITE_DESCRIPTOR_ERR,                    VOLUME_MANAGER_IPC_FAILED },
-    { OHOS::DiskManager::E_DEATH_RECIPIENT_IS_NULLPTR, VOLUME_MANAGER_IPC_FAILED },
-    { OHOS::DiskManager::E_EMPTY_DISC,                 VOLUME_MANAGER_EMPTY_DISC },
-    { OHOS::DiskManager::E_ERASE_FAILED,               VOLUME_MANAGER_ERASE_FAILED },
-    { OHOS::DiskManager::E_DISC_TYPE_NOT_SUPPORTED,    VOLUME_MANAGER_DISC_TYPE_NOT_SUPPORTED },
-    { OHOS::DiskManager::E_BURN_FAILED,                VOLUME_MANAGER_BURN_FAILED },
-    { OHOS::DiskManager::E_FILE_TOO_LARGE,             VOLUME_MANAGER_FILE_TOO_LARGE },
-    { OHOS::DiskManager::E_BURN_NOSPC,                 VOLUME_MANAGER_INSUFFICIENT_SPACE },
-    { OHOS::DiskManager::E_DISK_PHY_INFO_UNKNOWN,      VOLUME_MANAGER_UNKNOWN_ERROR },
+const std::unordered_map<int32_t, OH_VolumeManager_ErrorCode> g_errCodeTable {
+    { OHOS::DiskManager::E_OK,                            OH_VOLUME_MANAGER_OK },
+    { OHOS::DiskManager::E_PERMISSION_DENIED,             OH_VOLUME_MANAGER_PERMISSION_DENIED },
+    { OHOS::DiskManager::E_PARAMS_INVALID,                OH_VOLUME_MANAGER_INVALID_INPUT },
+    { OHOS::DiskManager::E_NOT_SUPPORT,                   OH_VOLUME_MANAGER_NOT_SUPPORTED },
+    { OHOS::E_VOL_UMOUNT_ERR,                             OH_VOLUME_MANAGER_BURN_FAILED },
+    { OHOS::DiskManager::E_SA_IS_NULLPTR,                 OH_VOLUME_MANAGER_IPC_FAILED },
+    { OHOS::DiskManager::E_REMOTE_IS_NULLPTR,             OH_VOLUME_MANAGER_IPC_FAILED },
+    { OHOS::DiskManager::E_SERVICE_IS_NULLPTR,            OH_VOLUME_MANAGER_IPC_FAILED },
+    { OHOS::E_WRITE_PARCEL_ERR,                           OH_VOLUME_MANAGER_IPC_FAILED },
+    { OHOS::E_WRITE_REPLY_ERR,                            OH_VOLUME_MANAGER_IPC_FAILED },
+    { OHOS::E_WRITE_DESCRIPTOR_ERR,                       OH_VOLUME_MANAGER_IPC_FAILED },
+    { OHOS::DiskManager::E_ERASE_FAILED,                  OH_VOLUME_MANAGER_ERASE_FAILED },
+    { OHOS::DiskManager::E_DISC_TYPE_NOT_SUPPORTED,       OH_VOLUME_MANAGER_UNSUPPORTED_DISC_TYPE },
+    { OHOS::DiskManager::E_DISC_CLOSE_NOT_SUPPORTED,      OH_VOLUME_MANAGER_DISC_CLOSE_NOT_SUPPORTED },
+    { OHOS::DiskManager::E_INCREMENTAL_BURN_NOT_SUPPORTED,
+      OH_VOLUME_MANAGER_INCREMENTAL_BURN_NOT_SUPPORTED },
+    { OHOS::DiskManager::E_OPTICAL_DRIVE_BUSY,            OH_VOLUME_MANAGER_OPTICAL_DRIVE_BUSY },
+    { OHOS::DiskManager::E_BURN_FAILED,                   OH_VOLUME_MANAGER_BURN_FAILED },
+    { OHOS::DiskManager::E_FILE_TOO_LARGE,                OH_VOLUME_MANAGER_FILE_TOO_LARGE },
+    { OHOS::DiskManager::E_BURN_NOSPC,                    OH_VOLUME_MANAGER_INSUFFICIENT_SPACE },
 };
 
-VolumeManager_ErrorCode Convert2NdkErrNum(int32_t errNum)
+OH_VolumeManager_ErrorCode Convert2NdkErrNum(int32_t errNum)
 {
     auto iter = g_errCodeTable.find(errNum);
     if (iter != g_errCodeTable.end()) {
         return iter->second;
     }
-    return VOLUME_MANAGER_UNKNOWN_ERROR;
+    return static_cast<OH_VolumeManager_ErrorCode>(errNum);
 }
 
 char *StrDupUnsafe(const std::string &str)
@@ -107,25 +107,25 @@ char *StrDupUnsafe(const std::string &str)
     return dupStr;
 }
 
-VolumeManager_DiskType MapDiskType(int32_t type)
+OH_VolumeManager_DiskType MapDiskType(int32_t type)
 {
     switch (type) {
-        case DISK_TYPE_SD_FLAG: return VOLUME_MANAGER_SD_CARD;
-        case DISK_TYPE_USB_FLAG: return VOLUME_MANAGER_USB_FLASH;
-        case DISK_TYPE_CD_FLAG: return VOLUME_MANAGER_CD_DVD_BD;
-        default: return VOLUME_MANAGER_UNKNOWN_DISK_TYPE;
+        case DISK_TYPE_SD_FLAG: return OH_VOLUME_MANAGER_SD_CARD;
+        case DISK_TYPE_USB_FLAG: return OH_VOLUME_MANAGER_USB_FLASH;
+        case DISK_TYPE_CD_FLAG: return OH_VOLUME_MANAGER_CD_DVD_BD;
+        default: return OH_VOLUME_MANAGER_UNKNOWN_DISK_TYPE;
     }
 }
 
-VolumeManager_State MapVolumeState(int32_t state)
+OH_VolumeManager_State MapVolumeState(int32_t state)
 {
     switch (state) {
-        case VOLUME_STATE_UNMOUNTED: return VOLUME_MANAGER_UNMOUNTED;
-        case VOLUME_STATE_CHECKING: return VOLUME_MANAGER_CHECKING;
-        case VOLUME_STATE_MOUNTED: return VOLUME_MANAGER_MOUNTED;
-        case VOLUME_STATE_EJECTING: return VOLUME_MANAGER_EJECTING;
-        case VOLUME_STATE_BUSY: return VOLUME_MANAGER_BUSY;
-        default: return VOLUME_MANAGER_UNMOUNTED;
+        case VOLUME_STATE_UNMOUNTED: return OH_VOLUME_MANAGER_UNMOUNTED;
+        case VOLUME_STATE_CHECKING: return OH_VOLUME_MANAGER_CHECKING;
+        case VOLUME_STATE_MOUNTED: return OH_VOLUME_MANAGER_MOUNTED;
+        case VOLUME_STATE_EJECTING: return OH_VOLUME_MANAGER_EJECTING;
+        case VOLUME_STATE_BUSY: return OH_VOLUME_MANAGER_BUSY;
+        default: return OH_VOLUME_MANAGER_UNMOUNTED;
     }
 }
 
@@ -181,7 +181,7 @@ std::string AssembleOpticalDiscInfo(const std::string &extraInfo)
         nlohmann::json speedArray = nlohmann::json::array();
         for (const auto &speed : oddInfo["SPEED_INFO"]) {
             if (speed.is_string()) {
-                speedArray.push_back(speed.get<std::string>() + "x");
+                speedArray.push_back(speed.get<std::string>());
             }
         }
         opticalInfo["SupportSpeed"] = speedArray;
@@ -226,7 +226,7 @@ void AppendOption(std::ostringstream &oss, const char *key, bool val)
     oss << key << '=' << (val ? "true" : "false") << '\n';
 }
 
-std::string BuildNdkBurnOptions(const VolumeManager_BurnOption &option)
+std::string BuildNdkBurnOptions(const OH_VolumeManager_BurnOption &option)
 {
     std::ostringstream oss;
     AppendOption(oss, "diskName", option.description);
@@ -236,7 +236,6 @@ std::string BuildNdkBurnOptions(const VolumeManager_BurnOption &option)
     AppendOption(oss, "fsType", option.fsType);
     AppendOption(oss, "isCloseDisc", option.isCloseDisc);
     AppendOption(oss, "isVerifyBurn", option.isVerifyBurn);
-    AppendOption(oss, "fsVersion", option.fsVersion);
     return oss.str();
 }
 #endif
@@ -255,6 +254,8 @@ std::string BuildNdkBurnOptions(const VolumeManager_BurnOption &option)
 //   CD ISO   : A1(real,10) A2(real,70) B(fake 40s,20)
 //   DVD      : A(real,70) B(fake 30s,30)
 //   DVD ISO  : A(fake 10s,10) B(real,90)
+// The burn phases are compressed to 0..90 when verification is enabled, and
+// the verification stage continues from 90 to 99 (100 on completion).
 
 enum class BurnPhaseKind {
     REAL,
@@ -302,6 +303,7 @@ struct BurnProgressState {
     std::chrono::steady_clock::time_point phaseStart;
     int32_t rawMax = -1;
     bool sawRawBelowDone = false;
+    bool sawFreshRawProgress = false;
     uint32_t displayed = 0;
     bool finished = false;
     bool verifyEnabled = false;
@@ -309,6 +311,11 @@ struct BurnProgressState {
     std::chrono::steady_clock::time_point verifyStart;
     int32_t verifyDurationMs = 0;
 };
+
+uint32_t GetBurnProgressLimit(const BurnProgressState &state)
+{
+    return state.verifyEnabled ? BURN_VERIFY_BASE_PROGRESS : BURN_PROGRESS_MAX_BEFORE_DONE;
+}
 
 void ResetBurnProgress(BurnProgressState &state, const BurnPhase *phases, size_t phaseCount)
 {
@@ -343,19 +350,21 @@ uint32_t TimeFraction(int64_t elapsedMs, uint32_t weight, int32_t durationMs)
 uint32_t ComputeVerifyProgress(BurnProgressState &state,
     std::chrono::steady_clock::time_point now)
 {
+    uint32_t verifyBase = GetBurnProgressLimit(state);
     if (!state.verifying) {
         state.verifying = true;
         state.verifyStart = now;
-        state.displayed = 0;
+        state.displayed = std::max(state.displayed, verifyBase);
     }
     uint32_t value = BURN_PROGRESS_MAX_BEFORE_DONE;
     if (state.verifyDurationMs > 0) {
         int64_t elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
             now - state.verifyStart).count();
-        value = static_cast<uint32_t>(std::min<int64_t>(
-            elapsedMs * static_cast<int64_t>(BURN_PROGRESS_MAX_BEFORE_DONE) /
-                state.verifyDurationMs,
-            static_cast<int64_t>(BURN_PROGRESS_MAX_BEFORE_DONE)));
+        uint32_t verifySpan = BURN_PROGRESS_MAX_BEFORE_DONE - verifyBase;
+        int64_t add = std::min<int64_t>(
+            elapsedMs * static_cast<int64_t>(verifySpan) / state.verifyDurationMs,
+            static_cast<int64_t>(verifySpan));
+        value = verifyBase + static_cast<uint32_t>(std::max<int64_t>(add, 0));
     }
     state.displayed = std::max(state.displayed, value);
     return state.displayed;
@@ -383,6 +392,14 @@ uint32_t ComputeRealPhaseProgress(BurnProgressState &state, const BurnPhase &pha
     return std::max(realValue, fallbackValue);
 }
 
+bool IsVerifyStage(const BurnProgressState &state, int32_t rawProgress)
+{
+    if (!state.verifyEnabled || rawProgress != BURN_RAW_VERIFY_STAGE) {
+        return false;
+    }
+    return state.sawFreshRawProgress || state.phaseIndex >= state.phaseCount;
+}
+
 uint32_t ComputeBurnProgress(BurnProgressState &state, int32_t rawProgress,
     std::chrono::steady_clock::time_point now)
 {
@@ -390,14 +407,19 @@ uint32_t ComputeBurnProgress(BurnProgressState &state, int32_t rawProgress,
         return BURN_PROGRESS_COMPLETE;
     }
 
-    // Verification stage: advance smoothly from current value to 99 over the
-    // verify duration (CD 5min / DVD 10min / BD 20min).
-    if (state.verifying || (state.verifyEnabled && rawProgress == BURN_RAW_VERIFY_STAGE)) {
+    if (rawProgress >= 0 && rawProgress < BURN_RAW_WRITE_DONE) {
+        state.sawFreshRawProgress = true;
+    }
+    // Verification stage: advance smoothly from 90 to 99 over the verify
+    // duration (CD 5min / DVD 10min / BD 20min).
+    // Ignore a stale 101 left by the previous burn until this pass has observed
+    // fresh write progress or estimated burn phases have completed.
+    if (state.verifying || IsVerifyStage(state, rawProgress)) {
         return ComputeVerifyProgress(state, now);
     }
 
     if (state.phases == nullptr || state.phaseIndex >= state.phaseCount) {
-        return BURN_PROGRESS_MAX_BEFORE_DONE;
+        return GetBurnProgressLimit(state);
     }
 
     // Advance over completed phases (bounded by phaseCount).
@@ -419,8 +441,14 @@ uint32_t ComputeBurnProgress(BurnProgressState &state, int32_t rawProgress,
         }
 
         value = std::min(value, phaseEnd);
-        value = std::min(value, BURN_PROGRESS_MAX_BEFORE_DONE);
-        state.displayed = std::max(state.displayed, value);
+        uint32_t burnLimit = GetBurnProgressLimit(state);
+        uint32_t scaledValue = value;
+        if (state.verifyEnabled) {
+            scaledValue = static_cast<uint32_t>(
+                static_cast<uint64_t>(value) * burnLimit / BURN_PHASE_TOTAL);
+        }
+        scaledValue = std::min(scaledValue, burnLimit);
+        state.displayed = std::max(state.displayed, scaledValue);
 
         if (!phaseDone) {
             break;
@@ -430,28 +458,34 @@ uint32_t ComputeBurnProgress(BurnProgressState &state, int32_t rawProgress,
     return state.displayed;
 }
 
-// Emit the final 100 in small steps to avoid a visual jump from a low value.
-void ReportBurnComplete(uint32_t fromProgress, void (*callback)(uint32_t))
+// Emit progress changes in small steps to avoid abrupt jumps on the progress bar.
+void ReportProgressRange(uint32_t fromProgress, uint32_t toProgress, void (*callback)(uint32_t))
 {
-    if (fromProgress >= BURN_PROGRESS_COMPLETE) {
+    if (toProgress <= fromProgress) {
         return;
     }
-    uint32_t remainingProgress = BURN_PROGRESS_COMPLETE - fromProgress;
-    uint32_t totalSteps = std::min<uint32_t>(remainingProgress, BURN_PROGRESS_FINISH_MAX_STEPS);
+    uint32_t progressRange = toProgress - fromProgress;
+    uint32_t totalSteps = std::min<uint32_t>(progressRange, BURN_PROGRESS_FINISH_MAX_STEPS);
     if (totalSteps > 1 && totalSteps < BURN_PROGRESS_FINISH_MIN_STEPS) {
-        totalSteps = std::min<uint32_t>(remainingProgress, BURN_PROGRESS_FINISH_MIN_STEPS);
+        totalSteps = std::min<uint32_t>(progressRange, BURN_PROGRESS_FINISH_MIN_STEPS);
     }
-    int32_t totalDurationMs = static_cast<int32_t>(remainingProgress) * BURN_PROGRESS_FINISH_STEP_MS;
+    int32_t totalDurationMs = static_cast<int32_t>(progressRange) * BURN_PROGRESS_FINISH_STEP_MS;
     totalDurationMs = std::max(BURN_PROGRESS_FINISH_MIN_MS,
         std::min(BURN_PROGRESS_FINISH_MAX_MS, totalDurationMs));
     int32_t stepDurationMs = std::max<int32_t>(1,
         totalDurationMs / static_cast<int32_t>(totalSteps));
     for (uint32_t i = 1; i <= totalSteps; ++i) {
-        callback(fromProgress + remainingProgress * i / totalSteps);
+        callback(fromProgress + progressRange * i / totalSteps);
         if (i < totalSteps) {
             std::this_thread::sleep_for(std::chrono::milliseconds(stepDurationMs));
         }
     }
+}
+
+// Emit the final 100 in small steps to avoid a visual jump from a low value.
+void ReportBurnComplete(uint32_t fromProgress, void (*callback)(uint32_t))
+{
+    ReportProgressRange(fromProgress, BURN_PROGRESS_COMPLETE, callback);
 }
 
 bool GetOpticalDiscType(const std::string &volumeId, std::string &discType)
@@ -534,8 +568,8 @@ void PollBurnProgress(std::future<int32_t> &future, const std::string &volumeIdS
         uint32_t currentProgress = ComputeBurnProgress(progress, rawProgress,
             std::chrono::steady_clock::now());
         if (!wasVerifying && progress.verifying) {
-            lastReportedProgress = 0;
-            callback(0);
+            ReportProgressRange(lastReportedProgress, currentProgress, callback);
+            lastReportedProgress = std::max(lastReportedProgress, currentProgress);
             continue;
         }
         if (currentProgress > lastReportedProgress) {
@@ -546,7 +580,7 @@ void PollBurnProgress(std::future<int32_t> &future, const std::string &volumeIdS
 }
 #endif
 
-void FreeDiskFields(VolumeManager_Disk &disk)
+void FreeDiskFields(OH_VolumeManager_Disk &disk)
 {
     free(disk.diskId);
     disk.diskId = nullptr;
@@ -561,7 +595,7 @@ void FreeDiskFields(VolumeManager_Disk &disk)
     disk.opticalDriveInfo = nullptr;
 }
 
-void FillDiskVolumeIds(VolumeManager_Disk &diskInfo, const std::vector<std::string> &volumeIds)
+void FillDiskVolumeIds(OH_VolumeManager_Disk &diskInfo, const std::vector<std::string> &volumeIds)
 {
     diskInfo.volumeIdsCount = static_cast<uint32_t>(volumeIds.size());
     if (volumeIds.empty()) {
@@ -578,7 +612,7 @@ void FillDiskVolumeIds(VolumeManager_Disk &diskInfo, const std::vector<std::stri
     }
 }
 
-void FillDiskInfo(VolumeManager_Disk &diskInfo, const OHOS::DiskManager::Disk &srcDisk)
+void FillDiskInfo(OH_VolumeManager_Disk &diskInfo, const OHOS::DiskManager::Disk &srcDisk)
 {
     diskInfo.diskId = StrDupUnsafe(srcDisk.GetDiskId());
     diskInfo.type = MapDiskType(srcDisk.GetDiskType());
@@ -591,7 +625,7 @@ void FillDiskInfo(VolumeManager_Disk &diskInfo, const OHOS::DiskManager::Disk &s
     }
 }
 
-void FreeVolumeFields(VolumeManager_Volume &volume)
+void FreeVolumeFields(OH_VolumeManager_Volume &volume)
 {
     free(volume.volumeId);
     volume.volumeId = nullptr;
@@ -608,11 +642,11 @@ void FreeVolumeFields(VolumeManager_Volume &volume)
 }
 } // namespace
 
-VolumeManager_ErrorCode OH_VolumeManager_GetAllDisks(VolumeManager_Disk **disk, size_t *count)
+OH_VolumeManager_ErrorCode OH_VolumeManager_GetAllDisks(OH_VolumeManager_Disk **disk, uint32_t *count)
 {
     if (disk == nullptr || count == nullptr) {
         LOGE("GetAllDisks invalid param");
-        return VOLUME_MANAGER_INVALID_ARG;
+        return OH_VOLUME_MANAGER_INVALID_ARG;
     }
     *disk = nullptr;
     *count = 0;
@@ -624,14 +658,14 @@ VolumeManager_ErrorCode OH_VolumeManager_GetAllDisks(VolumeManager_Disk **disk, 
         return Convert2NdkErrNum(err);
     }
     if (vecOfDisk.empty()) {
-        return VOLUME_MANAGER_OK;
+        return OH_VOLUME_MANAGER_OK;
     }
 
-    VolumeManager_Disk *diskArray = static_cast<VolumeManager_Disk *>(
-        calloc(vecOfDisk.size(), sizeof(VolumeManager_Disk)));
+    OH_VolumeManager_Disk *diskArray = static_cast<OH_VolumeManager_Disk *>(
+        calloc(vecOfDisk.size(), sizeof(OH_VolumeManager_Disk)));
     if (diskArray == nullptr) {
         LOGE("GetAllDisks calloc failed");
-        return VOLUME_MANAGER_UNKNOWN_ERROR;
+        return OH_VOLUME_MANAGER_IPC_FAILED;
     }
 
     for (size_t i = 0; i < vecOfDisk.size(); ++i) {
@@ -639,15 +673,15 @@ VolumeManager_ErrorCode OH_VolumeManager_GetAllDisks(VolumeManager_Disk **disk, 
     }
 
     *disk = diskArray;
-    *count = vecOfDisk.size();
-    return VOLUME_MANAGER_OK;
+    *count = static_cast<uint32_t>(vecOfDisk.size());
+    return OH_VOLUME_MANAGER_OK;
 }
 
-VolumeManager_ErrorCode OH_VolumeManager_GetAllVolumes(VolumeManager_Volume **volume, size_t *count)
+OH_VolumeManager_ErrorCode OH_VolumeManager_GetAllVolumes(OH_VolumeManager_Volume **volume, uint32_t *count)
 {
     if (volume == nullptr || count == nullptr) {
         LOGE("GetAllVolumes invalid param");
-        return VOLUME_MANAGER_INVALID_ARG;
+        return OH_VOLUME_MANAGER_INVALID_ARG;
     }
     *volume = nullptr;
     *count = 0;
@@ -659,14 +693,14 @@ VolumeManager_ErrorCode OH_VolumeManager_GetAllVolumes(VolumeManager_Volume **vo
         return Convert2NdkErrNum(err);
     }
     if (vecOfVol.empty()) {
-        return VOLUME_MANAGER_OK;
+        return OH_VOLUME_MANAGER_OK;
     }
 
-    VolumeManager_Volume *volumeArray = static_cast<VolumeManager_Volume *>(
-        calloc(vecOfVol.size(), sizeof(VolumeManager_Volume)));
+    OH_VolumeManager_Volume *volumeArray = static_cast<OH_VolumeManager_Volume *>(
+        calloc(vecOfVol.size(), sizeof(OH_VolumeManager_Volume)));
     if (volumeArray == nullptr) {
         LOGE("GetAllVolumes calloc failed");
-        return VOLUME_MANAGER_UNKNOWN_ERROR;
+        return OH_VOLUME_MANAGER_IPC_FAILED;
     }
 
     for (size_t i = 0; i < vecOfVol.size(); ++i) {
@@ -674,7 +708,8 @@ VolumeManager_ErrorCode OH_VolumeManager_GetAllVolumes(VolumeManager_Volume **vo
         volumeArray[i].volumeId = StrDupUnsafe(volumeInfo.GetId());
         volumeArray[i].diskId = StrDupUnsafe(volumeInfo.GetDiskId());
         volumeArray[i].description = StrDupUnsafe(volumeInfo.GetDescription());
-        volumeArray[i].state = MapVolumeState(volumeInfo.GetState());
+        volumeArray[i].state = volumeInfo.IsOddBusy() ? OH_VOLUME_MANAGER_BUSY :
+            MapVolumeState(volumeInfo.GetState());
         volumeArray[i].fsType = StrDupUnsafe(volumeInfo.GetFsTypeString());
         volumeArray[i].path = StrDupUnsafe(volumeInfo.GetPath());
 
@@ -691,27 +726,27 @@ VolumeManager_ErrorCode OH_VolumeManager_GetAllVolumes(VolumeManager_Volume **vo
     }
 
     *volume = volumeArray;
-    *count = vecOfVol.size();
-    return VOLUME_MANAGER_OK;
+    *count = static_cast<uint32_t>(vecOfVol.size());
+    return OH_VOLUME_MANAGER_OK;
 }
 
-VolumeManager_ErrorCode OH_VolumeManager_Burn(const char *volumeId,
-    const VolumeManager_BurnOption option, void (*callback)(uint32_t burnProcess))
+OH_VolumeManager_ErrorCode OH_VolumeManager_Burn(const char *volumeId,
+    const OH_VolumeManager_BurnOption option, void (*callback)(uint32_t burnProcess))
 {
 #ifndef PC_CAPABILITY_ENABLE
     LOGE("Burn not supported on non-PC");
-    return VOLUME_MANAGER_NOT_SUPPORTED;
+    return OH_VOLUME_MANAGER_DEVICE_NOT_SUPPORT;
 #else
     if (volumeId == nullptr || callback == nullptr) {
         LOGE("Burn invalid param");
-        return VOLUME_MANAGER_INVALID_ARG;
+        return OH_VOLUME_MANAGER_INVALID_ARG;
     }
 
     std::string volumeIdStr(volumeId);
     std::string discType;
     if (GetOpticalDiscType(volumeIdStr, discType) && discType.find("BD") != std::string::npos) {
         LOGE("Burn not supported for BD disc, discType=%{public}s", discType.c_str());
-        return VOLUME_MANAGER_DISC_TYPE_NOT_SUPPORTED;
+        return OH_VOLUME_MANAGER_UNSUPPORTED_DISC_TYPE;
     }
     std::string burnOptions = BuildNdkBurnOptions(option);
 
@@ -744,15 +779,15 @@ VolumeManager_ErrorCode OH_VolumeManager_Burn(const char *volumeId,
 #endif
 }
 
-VolumeManager_ErrorCode OH_VolumeManager_Erase(const char *volumeId)
+OH_VolumeManager_ErrorCode OH_VolumeManager_Erase(const char *volumeId)
 {
 #ifndef PC_CAPABILITY_ENABLE
     LOGE("Erase not supported on non-PC");
-    return VOLUME_MANAGER_NOT_SUPPORTED;
+    return OH_VOLUME_MANAGER_DEVICE_NOT_SUPPORT;
 #else
     if (volumeId == nullptr) {
         LOGE("Erase invalid param");
-        return VOLUME_MANAGER_INVALID_ARG;
+        return OH_VOLUME_MANAGER_INVALID_ARG;
     }
 
     std::string volumeIdStr(volumeId);
@@ -762,24 +797,26 @@ VolumeManager_ErrorCode OH_VolumeManager_Erase(const char *volumeId)
 #endif
 }
 
-void OH_VolumeManager_FreeDisks(VolumeManager_Disk *disk, size_t count)
+OH_VolumeManager_ErrorCode OH_VolumeManager_FreeDisks(OH_VolumeManager_Disk *disk, uint32_t count)
 {
     if (disk == nullptr) {
-        return;
+        return OH_VOLUME_MANAGER_INVALID_ARG;
     }
-    for (size_t i = 0; i < count; ++i) {
+    for (uint32_t i = 0; i < count; ++i) {
         FreeDiskFields(disk[i]);
     }
     free(disk);
+    return OH_VOLUME_MANAGER_OK;
 }
 
-void OH_VolumeManager_FreeVolumes(VolumeManager_Volume *volume, size_t count)
+OH_VolumeManager_ErrorCode OH_VolumeManager_FreeVolumes(OH_VolumeManager_Volume *volume, uint32_t count)
 {
     if (volume == nullptr) {
-        return;
+        return OH_VOLUME_MANAGER_INVALID_ARG;
     }
-    for (size_t i = 0; i < count; ++i) {
+    for (uint32_t i = 0; i < count; ++i) {
         FreeVolumeFields(volume[i]);
     }
     free(volume);
+    return OH_VOLUME_MANAGER_OK;
 }
