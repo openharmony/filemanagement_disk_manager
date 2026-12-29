@@ -67,6 +67,7 @@ public:
     int32_t Eject(const std::string &diskId) override;
     int32_t CreateIsoImage(const std::string &volumeId, const std::string &filePath) override;
     int32_t Burn(const std::string &volumeId, const std::string &burnOptions) override;
+    int32_t BurnForNdk(const std::string &volumeId, const std::string &burnOptions) override;
     int32_t GetVolumeOpProcess(const std::string &volumeId, int32_t &progressPct) override;
     int32_t NotifyMtpMounted(const std::string &id,
                              const std::string &path,
@@ -106,6 +107,8 @@ public:
                            const std::string &fsType) override;
 
 private:
+    int32_t ResolveBurnOptionsPath(const std::string &burnOptions, const std::string &bundleName,
+        int32_t userId, std::string &resolvedOptions);
     bool ValidateBurnOptionsSubfields(const std::string &burnOptions);
     bool CheckStorageDaemonPermission();
     bool IsStorageManagerCaller() const;

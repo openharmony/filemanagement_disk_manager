@@ -79,6 +79,7 @@ public:
     int32_t Eject(const std::string &diskId);
     int32_t CreateIsoImage(const std::string &volumeId, const std::string &filePath);
     int32_t Burn(const std::string &volumeId, const std::string &burnOptions);
+    int32_t BurnForNdk(const std::string &volumeId, const std::string &burnOptions);
     int32_t GetVolumeOpProcess(const std::string &volumeId, int32_t &progressPct);
 
     /*

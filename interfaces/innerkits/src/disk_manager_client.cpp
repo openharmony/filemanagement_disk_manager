@@ -503,6 +503,18 @@ int32_t DiskManagerClient::Burn(const std::string &volumeId, const std::string &
     return dm.Burn(volumeId, burnOptions);
 }
 
+int32_t DiskManagerClient::BurnForNdk(const std::string &volumeId, const std::string &burnOptions)
+{
+    LOGI("BurnForNdk volumeId=%{public}s optsLen=%{public}zu", volumeId.c_str(), burnOptions.size());
+    sptr<IDiskManager> proxy;
+    int32_t err = Connect(proxy);
+    if (err != E_OK) {
+        return err;
+    }
+    IDiskManager &dm = *proxy;
+    return dm.BurnForNdk(volumeId, burnOptions);
+}
+
 int32_t DiskManagerClient::GetVolumeOpProcess(const std::string &volumeId, int32_t &progressPct)
 {
     LOGI("GetVolumeOpProcess volumeId=%{public}s", volumeId.c_str());

@@ -959,6 +959,7 @@ ohos_unittest("disk_manager_provider_test") {
     "ability_base:base",
     "ability_base:want",
     "c_utils:utils",
+    "app_file_service:sandbox_helper_native",
     "common_event_service:cesfwk_innerkits",
     "googletest:gmock_main",
     "googletest:gtest_main",

@@ -239,11 +239,11 @@ typedef struct OH_VolumeManager_Volume {
  */
 typedef struct OH_VolumeManager_BurnOption {
     /**
-     * @brief Source path for burning. Must be non-null and non-empty.
+     * @brief URI of the directory to be burned or the ISO file to be burned. Must be non-null and non-empty.
      *
      * @since 26.1.0
      */
-    char *burnPath;
+    char *dirUri;
     /**
      * @brief Target file system type, such as "udf" or "iso9660".
      *
@@ -341,6 +341,8 @@ OH_VolumeManager_ErrorCode OH_VolumeManager_GetAllVolumes(OH_VolumeManager_Volum
  *     <li>{@link OH_VOLUME_MANAGER_FILE_TOO_LARGE} - The burn function does not support a single file
  *         exceeding the 4GB size limit.</li>
  *     <li>{@link OH_VOLUME_MANAGER_INSUFFICIENT_SPACE} - The remaining space on the optical disc is insufficient.</li>
+ *     <li>{@link OH_VOLUME_MANAGER_BURN_VERIFY_FAILED} - The burning is successful, but the data
+ *         consistency check fails.</li>
  *     </ul>
  * @since 26.1.0
  */

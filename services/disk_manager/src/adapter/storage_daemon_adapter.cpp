@@ -716,7 +716,7 @@ int32_t StorageDaemonAdapter::Burn(const std::string &devPath,
 
 int32_t StorageDaemonAdapter::GetVolumeOpProcess(const std::string &volumeId, int32_t &progressPct)
 {
-    LOGI("GetVolumeOpProcess enter, volumeId=%{public}s", volumeId.c_str());
+    LOGD("GetVolumeOpProcess enter, volumeId=%{public}s", volumeId.c_str());
     sptr<StorageDaemon::IStorageDaemon> proxy;
     int32_t err = EnsureProxyReady(proxy);
     if (err != E_OK) {

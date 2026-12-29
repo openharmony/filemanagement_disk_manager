@@ -54,6 +54,7 @@ public:
     MOCK_METHOD(int32_t, Eject, (const std::string &diskId));
     MOCK_METHOD(int32_t, CreateIsoImage, (const std::string &volumeId, const std::string &filePath));
     MOCK_METHOD(int32_t, Burn, (const std::string &volumeId, const std::string &burnOptions));
+    MOCK_METHOD(int32_t, BurnForNdk, (const std::string &volumeId, const std::string &burnOptions));
     MOCK_METHOD(int32_t, GetVolumeOpProcess, (const std::string &volumeId, int32_t &progressPct));
     MOCK_METHOD(int32_t, GetPartitionTable, (const std::string &diskId, PartitionTableInfo &tableInfo));
     MOCK_METHOD(int32_t, CreatePartition, (const std::string &diskId, const PartitionParams &params));

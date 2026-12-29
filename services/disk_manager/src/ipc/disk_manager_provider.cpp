@@ -41,6 +41,7 @@
 #include "uevent_bootstrap.h"
 #include "voldata_uuid_store.h"
 #include "account_error_no.h"
+#include "sandbox_helper.h"
 #include "authorization_client.h"
 #include "authorization_common.h"
 #include "authorization_callback.h"
@@ -228,6 +229,55 @@ void DiskManagerProvider::CheckAndUnloadIfIdle()
         return;
     }
     LOGW("CheckAndUnloadIfIdle: UnloadSystemAbility success");
+}
+
+int32_t DiskManagerProvider::ResolveBurnOptionsPath(const std::string &burnOptions, const std::string &bundleName,
+    int32_t userId, std::string &resolvedOptions)
+{
+    const std::string uriPrefix = "file://";
+    std::istringstream ss(burnOptions);
+    std::string line;
+    std::string result;
+    while (std::getline(ss, line)) {
+        auto pos = line.find('=');
+        if (pos == std::string::npos || line.substr(0, pos) != "burnPath") {
+            result += line;
+            result += '\n';
+            continue;
+        }
+        std::string value = line.substr(pos + 1);
+        if (value.empty()) {
+            result += line;
+            result += '\n';
+            continue;
+        }
+        if (value.rfind(uriPrefix, 0) != 0) {
+            LOGE("ResolveBurnOptionsPath: burnPath is not uri, uri=%{public}s, bundle=%{public}s, "
+                "userId=%{public}d", GetAnonyString(value).c_str(), bundleName.c_str(), userId);
+            return E_PERMISSION_DENIED;
+        }
+        size_t start = uriPrefix.size();
+        size_t end = value.find('/', start);
+        std::string authority =
+            (end == std::string::npos) ? value.substr(start) : value.substr(start, end - start);
+        if (bundleName.empty() || authority != bundleName) {
+            LOGE("ResolveBurnOptionsPath: uri not owned by caller, uri=%{public}s, bundle=%{public}s, "
+                "userId=%{public}d", GetAnonyString(value).c_str(), bundleName.c_str(), userId);
+            return E_PERMISSION_DENIED;
+        }
+        std::string path;
+        int32_t ret = AppFileService::SandboxHelper::GetPhysicalPath(value, std::to_string(userId), path);
+        if (ret != 0 || path.empty()) {
+            LOGE("ResolveBurnOptionsPath: convert uri failed, ret=%{public}d, uri=%{public}s, "
+                "bundle=%{public}s, userId=%{public}d", ret, GetAnonyString(value).c_str(),
+                bundleName.c_str(), userId);
+            return E_PARAMS_INVALID;
+        }
+        result += "burnPath=" + path;
+        result += '\n';
+    }
+    resolvedOptions = std::move(result);
+    return E_OK;
 }
 
 bool DiskManagerProvider::ValidateBurnOptionsSubfields(const std::string &burnOptions)
@@ -834,6 +884,20 @@ int32_t DiskManagerProvider::CreateIsoImage(const std::string &volumeId, const s
     return err;
 }
 
+int32_t DiskManagerProvider::BurnForNdk(const std::string &volumeId, const std::string &burnOptions)
+{
+    LOGI("BurnForNdk volumeId=%{public}s optsLen=%{public}zu", volumeId.c_str(), burnOptions.size());
+    std::string callerBundle = IpcCallerAuth::GetCallingBundleOrNativeProcessName();
+    int32_t callerUserId = IpcCallerAuth::GetCallingUserId();
+    std::string resolvedOptions;
+    int32_t ret = ResolveBurnOptionsPath(burnOptions, callerBundle, callerUserId, resolvedOptions);
+    if (ret != E_OK) {
+        LOGE("BurnForNdk: resolve burnPath failed, ret=%{public}d", ret);
+        return ret;
+    }
+    return Burn(volumeId, resolvedOptions);
+}
+
 int32_t DiskManagerProvider::Burn(const std::string &volumeId, const std::string &burnOptions)
 {
     LOGI("Burn volumeId=%{public}s optsLen=%{public}zu", volumeId.c_str(), burnOptions.size());
@@ -878,7 +942,8 @@ int32_t DiskManagerProvider::GetVolumeOpProcess(const std::string &volumeId, int
         return E_PARAMS_INVALID;
     }
     const int32_t err = DiskManager::GetInstance().GetVolumeOpProcess(volumeId, progressPct);
-    LOGI("GetVolumeOpProcess volumeId=%{public}s err=%{public}d", volumeId.c_str(), err);
+    LOGI("GetVolumeOpProcess volumeId=%{public}s progressPct=%{public}d err=%{public}d",
+        volumeId.c_str(), progressPct, err);
     return err;
 }
 

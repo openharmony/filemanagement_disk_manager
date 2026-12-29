@@ -241,6 +241,7 @@ HWTEST_F(CommonEventPublisherTest, PublishVolumeChange_001, TestSize.Level1)
         FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_EXTERNAL_STORAGE_STATE_CHANGE);
     ASSERT_NE(opticalWant, nullptr);
     EXPECT_EQ(opticalWant->GetParams().GetIntParam("state", -1), kOpticalVolumeMounted);
+    EXPECT_EQ(opticalWant->GetParams().GetStringParam("fsType"), volume.GetFsTypeString());
 }
 
 /**
@@ -262,6 +263,7 @@ HWTEST_F(CommonEventPublisherTest, PublishVolumeChange_002, TestSize.Level1)
         FindPublishedEvent(EventFwk::CommonEventSupport::COMMON_EVENT_EXTERNAL_STORAGE_STATE_CHANGE);
     ASSERT_NE(opticalWant, nullptr);
     EXPECT_EQ(opticalWant->GetParams().GetIntParam("state", -1), kOpticalVolumeUnmounted);
+    EXPECT_EQ(opticalWant->GetParams().GetStringParam("fsType"), volume.GetFsTypeString());
 }
 
 /**

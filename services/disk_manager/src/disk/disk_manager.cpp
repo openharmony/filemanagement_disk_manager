@@ -407,6 +407,10 @@ int32_t ConvertBurnDaemonErr(int32_t err, const std::string &blockVolId)
         LOGE("Burn vol %{public}s file too large", blockVolId.c_str());
         return E_FILE_TOO_LARGE;
     }
+    if (err == E_BURN_VERIFY_FAILED) {
+        LOGE("Burn vol %{public}s verify data failed", blockVolId.c_str());
+        return E_BURN_VERIFY_FAILED;
+    }
     if (err == E_NOT_SUPPORT) {
         LOGE("Burn vol %{public}s not support", blockVolId.c_str());
         return E_NOT_SUPPORT;
@@ -414,6 +418,10 @@ int32_t ConvertBurnDaemonErr(int32_t err, const std::string &blockVolId)
     if (err == E_DISC_CLOSE_NOT_SUPPORTED) {
         LOGE("Burn vol %{public}s disc close not supported", blockVolId.c_str());
         return E_DISC_CLOSE_NOT_SUPPORTED;
+    }
+    if (err == E_INCREMENTAL_BURN_NOT_SUPPORTED) {
+        LOGE("Burn vol %{public}s incremental burn not supported", blockVolId.c_str());
+        return E_INCREMENTAL_BURN_NOT_SUPPORTED;
     }
     if (err == E_PARAMS_INVALID) {
         LOGE("Burn vol %{public}s invalid burn options", blockVolId.c_str());
@@ -2324,6 +2332,10 @@ int32_t DiskManager::CheckBurnOptionsValid(const BurnPrepareResult &prepResult,
             LOGE("Burn diskName length exceeds %{public}zu bytes", MAX_DISK_NAME_LEN);
             return E_PARAMS_INVALID;
         }
+        if (key == "diskName" && !val.empty() && val[0] == '-') {
+            LOGE("Burn diskName starts with dash");
+            return E_PARAMS_INVALID;
+        }
     }
     if (burnFsType == "udf" && !isEmptyDisc) {
         LOGE("Burn UDF incremental burn not supported, disc is not empty");
@@ -2425,7 +2437,7 @@ int32_t DiskManager::GetVolumeOpProcess(const std::string &volumeId, int32_t &pr
         LOGE("GetVolumeOpProcess vol %{public}s err=%{public}d", blockVolId.c_str(), err);
         return err;
     }
-    LOGI("DiskManager GetVolumeOpProcess volumeId = %{public}s, progressPct = %{public}d",
+    LOGD("DiskManager GetVolumeOpProcess volumeId = %{public}s, progressPct = %{public}d",
         volumeId.c_str(), progressPct);
     return DiskManagerErrNo::E_OK;
 }
