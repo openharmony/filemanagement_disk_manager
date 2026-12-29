@@ -87,6 +87,8 @@ public:
     uint64_t GetOffset() const;
     void SetSizeLimit(uint64_t sizeLimit);
     uint64_t GetSizeLimit() const;
+    void SetOddBusy(bool isBusy);
+    bool IsOddBusy() const;
 
     bool Marshalling(Parcel &parcel) const override;
     static VolumeExternal *Unmarshalling(Parcel &parcel);
@@ -108,6 +110,7 @@ private:
     std::string mapperPath_;
     uint64_t offset_{0};
     uint64_t sizeLimit_{0};
+    bool isOddBusy_ = false;
 };
 } // namespace DiskManager
 } // namespace OHOS

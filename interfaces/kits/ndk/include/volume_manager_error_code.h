@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,9 +27,10 @@
  *
  * @brief Defines the error codes for the volume manager module.
  *
+ * @syscap SystemCapability.FileManagement.StorageService.Volume
+ * @include <filemanagement/volumemanager/volume_manager_error_code.h>
  * @library libohvolumemanager.so
  * @kit CoreFileKit
- * @syscap SystemCapability.FileManagement.StorageService.Volume
  * @since 26.1.0
  */
 
@@ -45,40 +46,98 @@ extern "C" {
  *
  * @since 26.1.0
  */
-typedef enum VolumeManager_ErrorCode {
-    /** Operation successful. */
-    VOLUME_MANAGER_OK = 0,
-    /** Permission verification failed. */
-    VOLUME_MANAGER_PERMISSION_DENIED = 201,
-    /** Invalid input parameter. */
-    VOLUME_MANAGER_INVALID_ARG = 401,
-    /** IPC connection failed. */
-    VOLUME_MANAGER_IPC_FAILED = 13600001,
-    /** The operation is not supported. */
-    VOLUME_MANAGER_NOT_SUPPORTED = 13600002,
-    /** The unmount operation failed. */
-    VOLUME_MANAGER_UNMOUNT_FAILED = 13600004,
-    /** The volume state is incorrect. */
-    VOLUME_MANAGER_INCORRECT_STATE = 13600005,
-    /** The specified volume does not exist. */
-    VOLUME_MANAGER_NO_SUCH_OBJECT = 13600008,
-    /** Invalid input parameter. */
-    VOLUME_MANAGER_INVALID_INPUT = 13600010,
-    /** The optical disc is empty. */
-    VOLUME_MANAGER_EMPTY_DISC = 13600024,
-    /** The erase operation failed. */
-    VOLUME_MANAGER_ERASE_FAILED = 13600026,
-    /** The disc type is not supported. */
-    VOLUME_MANAGER_DISC_TYPE_NOT_SUPPORTED = 13601831,
-    /** The burn operation failed. */
-    VOLUME_MANAGER_BURN_FAILED = 13600028,
-    /** A file exceeds the 4GB limit. */
-    VOLUME_MANAGER_FILE_TOO_LARGE = 13600035,
-    /** The optical disc space is insufficient. */
-    VOLUME_MANAGER_INSUFFICIENT_SPACE = 13900025,
-    /** An internal unknown error occurred. */
-    VOLUME_MANAGER_UNKNOWN_ERROR = 13900042,
-} VolumeManager_ErrorCode;
+typedef enum OH_VolumeManager_ErrorCode {
+    /**
+     * @brief Operation successful.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_OK = 0,
+    /**
+     * @brief Permission verification failed.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_PERMISSION_DENIED = 201,
+    /**
+     * @brief Invalid input parameter.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_INVALID_ARG = 401,
+    /**
+     * @brief The current device does not support this function.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_DEVICE_NOT_SUPPORT = 801,
+    /**
+     * @brief IPC error.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_IPC_FAILED = 13600001,
+    /**
+     * @brief Not supported filesystem.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_NOT_SUPPORTED = 13600002,
+    /**
+     * @brief The input parameter is invalid.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_INVALID_INPUT = 13600010,
+    /**
+     * @brief Erase operation failed.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_ERASE_FAILED = 13600026,
+    /**
+     * @brief Burn operation failed.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_BURN_FAILED = 13600028,
+    /**
+     * @brief Unsupported optical disc type.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_UNSUPPORTED_DISC_TYPE = 13600035,
+    /**
+     * @brief The disc type does not support closing the first session or performing an incremental disc-at-once close.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_DISC_CLOSE_NOT_SUPPORTED = 13600036,
+    /**
+     * @brief The disc file system does not support incremental burning.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_INCREMENTAL_BURN_NOT_SUPPORTED = 13600037,
+    /**
+     * @brief The optical disc device is busy.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_OPTICAL_DRIVE_BUSY = 13600038,
+    /**
+     * @brief The ISO 9660 file system does not support burning files larger than 4GB to a disc.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_FILE_TOO_LARGE = 13600039,
+    /**
+     * @brief Insufficient disc space.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_INSUFFICIENT_SPACE = 13600040,
+} OH_VolumeManager_ErrorCode;
 
 #ifdef __cplusplus
 }

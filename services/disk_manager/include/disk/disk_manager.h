@@ -31,6 +31,7 @@
 #include <cstdint>
 #include <condition_variable>
 #include <map>
+#include <mutex>
 #include <set>
 #include <shared_mutex>
 #include <sys/statvfs.h>
@@ -108,7 +109,8 @@ public:
     int32_t GetFreeSizeOfVolume(const std::string &volumeUuid, int64_t &freeSize);
     int32_t GetTotalSizeOfVolume(const std::string &volumeUuid, int64_t &totalSize);
 
-    int32_t Erase(const std::string &volumeId);
+    int32_t Erase(const std::string &volumeId, const std::string &callerBundle,
+                  int32_t callerUserId);
     int32_t Eject(const std::string &diskId);
     int32_t CreateIsoImage(const std::string &volumeId, const std::string &filePath);
     int32_t Burn(const std::string &volumeId, const std::string &burnOptions,
@@ -210,6 +212,8 @@ private:
     /** 刻录前查找卷、校验 fsType/burnOptions、EDM 策略检查并在需要时卸载。 */
     int32_t PrepareBurn(const std::string &volumeId, const std::string &burnOptions,
                         int32_t callerUserId, BurnPrepareResult &result);
+    void SetOddBusyCallerInfo(const std::string &callerBundle, int32_t callerUserId);
+    void GetOddBusyCallerInfo(std::string &callerBundle, int32_t &callerUserId) const;
 
     /** PC 标准数据盘格式化后，同步 voldata_uuid_store 中 fsUuid 映射。 */
     void UpdateVoldataMappingAfterFormat(const std::string &diskId,
@@ -291,6 +295,9 @@ private:
     std::map<std::string, PartitionTableInfo> partitionTableMap_;
     std::set<std::string> partitioningDiskIds_;
     mutable std::shared_mutex oddMutex_;
+    mutable std::mutex oddBusyInfoMutex_;
+    std::string oddBusyCallerBundle_;
+    int32_t oddBusyCallerUserId_ = 0;
     std::atomic<bool> skipNotifyFormatted_ {false};
 };
 

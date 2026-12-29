@@ -58,25 +58,24 @@ public:
 
 HWTEST_F(VolumeManagerNdkTest, Convert2NdkErrNum_001, TestSize.Level1)
 {
-    EXPECT_EQ(Convert2NdkErrNum(E_OK), VOLUME_MANAGER_OK);
-    EXPECT_EQ(Convert2NdkErrNum(E_PERMISSION_DENIED), VOLUME_MANAGER_PERMISSION_DENIED);
-    EXPECT_EQ(Convert2NdkErrNum(E_SYS_APP_PERMISSION_DENIED), VOLUME_MANAGER_PERMISSION_DENIED);
-    EXPECT_EQ(Convert2NdkErrNum(E_PARAMS_INVALID), VOLUME_MANAGER_INVALID_INPUT);
-    EXPECT_EQ(Convert2NdkErrNum(E_NON_EXIST), VOLUME_MANAGER_NO_SUCH_OBJECT);
-    EXPECT_EQ(Convert2NdkErrNum(E_NOT_SUPPORT), VOLUME_MANAGER_NOT_SUPPORTED);
-    EXPECT_EQ(Convert2NdkErrNum(E_VOL_STATE), VOLUME_MANAGER_INCORRECT_STATE);
-    EXPECT_EQ(Convert2NdkErrNum(E_SA_IS_NULLPTR), VOLUME_MANAGER_IPC_FAILED);
-    EXPECT_EQ(Convert2NdkErrNum(E_REMOTE_IS_NULLPTR), VOLUME_MANAGER_IPC_FAILED);
-    EXPECT_EQ(Convert2NdkErrNum(E_SERVICE_IS_NULLPTR), VOLUME_MANAGER_IPC_FAILED);
-    EXPECT_EQ(Convert2NdkErrNum(E_DEATH_RECIPIENT_IS_NULLPTR), VOLUME_MANAGER_IPC_FAILED);
-    EXPECT_EQ(Convert2NdkErrNum(E_EMPTY_DISC), VOLUME_MANAGER_EMPTY_DISC);
-    EXPECT_EQ(Convert2NdkErrNum(E_ERASE_FAILED), VOLUME_MANAGER_ERASE_FAILED);
-    EXPECT_EQ(Convert2NdkErrNum(E_BURN_FAILED), VOLUME_MANAGER_BURN_FAILED);
-    EXPECT_EQ(Convert2NdkErrNum(E_FILE_TOO_LARGE), VOLUME_MANAGER_FILE_TOO_LARGE);
-    EXPECT_EQ(Convert2NdkErrNum(E_BURN_NOSPC), VOLUME_MANAGER_INSUFFICIENT_SPACE);
-    EXPECT_EQ(Convert2NdkErrNum(E_DISK_PHY_INFO_UNKNOWN), VOLUME_MANAGER_UNKNOWN_ERROR);
-    EXPECT_EQ(Convert2NdkErrNum(99999), VOLUME_MANAGER_UNKNOWN_ERROR);
-    EXPECT_EQ(Convert2NdkErrNum(-1), VOLUME_MANAGER_UNKNOWN_ERROR);
+    EXPECT_EQ(Convert2NdkErrNum(E_OK), OH_VOLUME_MANAGER_OK);
+    EXPECT_EQ(Convert2NdkErrNum(E_PERMISSION_DENIED), OH_VOLUME_MANAGER_PERMISSION_DENIED);
+    EXPECT_EQ(Convert2NdkErrNum(E_PARAMS_INVALID), OH_VOLUME_MANAGER_INVALID_INPUT);
+    EXPECT_EQ(Convert2NdkErrNum(E_NOT_SUPPORT), OH_VOLUME_MANAGER_NOT_SUPPORTED);
+    EXPECT_EQ(Convert2NdkErrNum(OHOS::E_VOL_UMOUNT_ERR), OH_VOLUME_MANAGER_BURN_FAILED);
+    EXPECT_EQ(Convert2NdkErrNum(E_SA_IS_NULLPTR), OH_VOLUME_MANAGER_IPC_FAILED);
+    EXPECT_EQ(Convert2NdkErrNum(E_REMOTE_IS_NULLPTR), OH_VOLUME_MANAGER_IPC_FAILED);
+    EXPECT_EQ(Convert2NdkErrNum(E_SERVICE_IS_NULLPTR), OH_VOLUME_MANAGER_IPC_FAILED);
+    EXPECT_EQ(Convert2NdkErrNum(E_ERASE_FAILED), OH_VOLUME_MANAGER_ERASE_FAILED);
+    EXPECT_EQ(Convert2NdkErrNum(E_DISC_TYPE_NOT_SUPPORTED), OH_VOLUME_MANAGER_UNSUPPORTED_DISC_TYPE);
+    EXPECT_EQ(Convert2NdkErrNum(E_DISC_CLOSE_NOT_SUPPORTED), OH_VOLUME_MANAGER_DISC_CLOSE_NOT_SUPPORTED);
+    EXPECT_EQ(Convert2NdkErrNum(E_INCREMENTAL_BURN_NOT_SUPPORTED),
+              OH_VOLUME_MANAGER_INCREMENTAL_BURN_NOT_SUPPORTED);
+    EXPECT_EQ(Convert2NdkErrNum(E_OPTICAL_DRIVE_BUSY), OH_VOLUME_MANAGER_OPTICAL_DRIVE_BUSY);
+    EXPECT_EQ(Convert2NdkErrNum(E_BURN_FAILED), OH_VOLUME_MANAGER_BURN_FAILED);
+    EXPECT_EQ(Convert2NdkErrNum(E_FILE_TOO_LARGE), OH_VOLUME_MANAGER_FILE_TOO_LARGE);
+    EXPECT_EQ(Convert2NdkErrNum(E_BURN_NOSPC), OH_VOLUME_MANAGER_INSUFFICIENT_SPACE);
+    EXPECT_EQ(static_cast<int32_t>(Convert2NdkErrNum(99999)), 99999);
 }
 
 HWTEST_F(VolumeManagerNdkTest, StrDupUnsafe_001, TestSize.Level1)
@@ -93,22 +92,22 @@ HWTEST_F(VolumeManagerNdkTest, StrDupUnsafe_001, TestSize.Level1)
 
 HWTEST_F(VolumeManagerNdkTest, MapDiskType_001, TestSize.Level1)
 {
-    EXPECT_EQ(MapDiskType(1), VOLUME_MANAGER_SD_CARD);
-    EXPECT_EQ(MapDiskType(2), VOLUME_MANAGER_USB_FLASH);
-    EXPECT_EQ(MapDiskType(3), VOLUME_MANAGER_CD_DVD_BD);
-    EXPECT_EQ(MapDiskType(4), VOLUME_MANAGER_UNKNOWN_DISK_TYPE);
-    EXPECT_EQ(MapDiskType(255), VOLUME_MANAGER_UNKNOWN_DISK_TYPE);
-    EXPECT_EQ(MapDiskType(-1), VOLUME_MANAGER_UNKNOWN_DISK_TYPE);
+    EXPECT_EQ(MapDiskType(1), OH_VOLUME_MANAGER_SD_CARD);
+    EXPECT_EQ(MapDiskType(2), OH_VOLUME_MANAGER_USB_FLASH);
+    EXPECT_EQ(MapDiskType(3), OH_VOLUME_MANAGER_CD_DVD_BD);
+    EXPECT_EQ(MapDiskType(4), OH_VOLUME_MANAGER_UNKNOWN_DISK_TYPE);
+    EXPECT_EQ(MapDiskType(255), OH_VOLUME_MANAGER_UNKNOWN_DISK_TYPE);
+    EXPECT_EQ(MapDiskType(-1), OH_VOLUME_MANAGER_UNKNOWN_DISK_TYPE);
 }
 
 HWTEST_F(VolumeManagerNdkTest, MapVolumeState_001, TestSize.Level1)
 {
-    EXPECT_EQ(MapVolumeState(0), VOLUME_MANAGER_UNMOUNTED);
-    EXPECT_EQ(MapVolumeState(1), VOLUME_MANAGER_CHECKING);
-    EXPECT_EQ(MapVolumeState(2), VOLUME_MANAGER_MOUNTED);
-    EXPECT_EQ(MapVolumeState(3), VOLUME_MANAGER_EJECTING);
-    EXPECT_EQ(MapVolumeState(4), VOLUME_MANAGER_BUSY);
-    EXPECT_EQ(MapVolumeState(99), VOLUME_MANAGER_UNMOUNTED);
+    EXPECT_EQ(MapVolumeState(0), OH_VOLUME_MANAGER_UNMOUNTED);
+    EXPECT_EQ(MapVolumeState(1), OH_VOLUME_MANAGER_CHECKING);
+    EXPECT_EQ(MapVolumeState(2), OH_VOLUME_MANAGER_MOUNTED);
+    EXPECT_EQ(MapVolumeState(3), OH_VOLUME_MANAGER_EJECTING);
+    EXPECT_EQ(MapVolumeState(4), OH_VOLUME_MANAGER_BUSY);
+    EXPECT_EQ(MapVolumeState(99), OH_VOLUME_MANAGER_UNMOUNTED);
 }
 
 HWTEST_F(VolumeManagerNdkTest, AssembleOpticalDriveInfo_001, TestSize.Level1)
@@ -159,7 +158,9 @@ HWTEST_F(VolumeManagerNdkTest, AssembleOpticalDiscInfo_001, TestSize.Level1)
     std::string r1 = AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_TYPE":"CD-R"}})");
     EXPECT_NE(r1.find("DiscType"), std::string::npos);
     EXPECT_NE(r1.find("CD-R"), std::string::npos);
-    EXPECT_NE(AssembleOpticalDiscInfo(R"({"ODD_INFO":{"SPEED_INFO":["8","16"]}})").find("8x"),
+    EXPECT_NE(AssembleOpticalDiscInfo(R"({"ODD_INFO":{"SPEED_INFO":["8","16"]}})").find("\"8\""),
+              std::string::npos);
+    EXPECT_EQ(AssembleOpticalDiscInfo(R"({"ODD_INFO":{"SPEED_INFO":["8","16"]}})").find("8x"),
               std::string::npos);
     EXPECT_NE(AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_STATE":1}})").find("true"), std::string::npos);
     EXPECT_NE(AssembleOpticalDiscInfo(R"({"ODD_INFO":{"DISC_STATE":2}})").find("false"), std::string::npos);
@@ -197,7 +198,7 @@ HWTEST_F(VolumeManagerNdkTest, AssembleOpticalDiscInfo_003, TestSize.Level1)
 
 HWTEST_F(VolumeManagerNdkTest, FreeDiskFields_001, TestSize.Level1)
 {
-    VolumeManager_Disk disk = {};
+    OH_VolumeManager_Disk disk = {};
     disk.diskId = strdup("disk-1");
     disk.volumeIdsCount = 2;
     disk.volumeIds = static_cast<const char **>(calloc(2, sizeof(char *)));
@@ -209,7 +210,7 @@ HWTEST_F(VolumeManagerNdkTest, FreeDiskFields_001, TestSize.Level1)
     EXPECT_EQ(disk.volumeIds, nullptr);
     EXPECT_EQ(disk.opticalDriveInfo, nullptr);
 
-    VolumeManager_Disk disk2 = {};
+    OH_VolumeManager_Disk disk2 = {};
     disk2.diskId = strdup("disk-2");
     disk2.volumeIds = nullptr;
     disk2.volumeIdsCount = 0;
@@ -217,7 +218,7 @@ HWTEST_F(VolumeManagerNdkTest, FreeDiskFields_001, TestSize.Level1)
     FreeDiskFields(disk2);
     EXPECT_EQ(disk2.diskId, nullptr);
 
-    VolumeManager_Disk disk3 = {};
+    OH_VolumeManager_Disk disk3 = {};
     disk3.diskId = strdup("disk-3");
     disk3.volumeIds = nullptr;
     disk3.volumeIdsCount = 5;
@@ -229,12 +230,12 @@ HWTEST_F(VolumeManagerNdkTest, FreeDiskFields_001, TestSize.Level1)
 
 HWTEST_F(VolumeManagerNdkTest, FillDiskVolumeIds_001, TestSize.Level1)
 {
-    VolumeManager_Disk disk1 = {};
+    OH_VolumeManager_Disk disk1 = {};
     std::vector<std::string> empty;
     FillDiskVolumeIds(disk1, empty);
     EXPECT_EQ(disk1.volumeIdsCount, 0);
 
-    VolumeManager_Disk disk2 = {};
+    OH_VolumeManager_Disk disk2 = {};
     std::vector<std::string> ids = {"vol-1", "vol-2", "vol-3"};
     FillDiskVolumeIds(disk2, ids);
     EXPECT_EQ(disk2.volumeIdsCount, 3);
@@ -246,27 +247,27 @@ HWTEST_F(VolumeManagerNdkTest, FillDiskVolumeIds_001, TestSize.Level1)
 
 HWTEST_F(VolumeManagerNdkTest, FillDiskInfo_001, TestSize.Level1)
 {
-    VolumeManager_Disk disk1 = {};
+    OH_VolumeManager_Disk disk1 = {};
     Disk srcCd("disk-9-1", 1024, "/dev/block/disk-9-1", 3);
     srcCd.SetExtraInfo(R"({"ODD_INFO":{"MAX_WRITE_SPEED":"48X","DRIVE_TYPE":"internal"}})");
     FillDiskInfo(disk1, srcCd);
     EXPECT_STREQ(disk1.diskId, "disk-9-1");
-    EXPECT_EQ(disk1.type, VOLUME_MANAGER_CD_DVD_BD);
+    EXPECT_EQ(disk1.type, OH_VOLUME_MANAGER_CD_DVD_BD);
     ASSERT_NE(disk1.opticalDriveInfo, nullptr);
     FreeDiskFields(disk1);
 
-    VolumeManager_Disk disk2 = {};
+    OH_VolumeManager_Disk disk2 = {};
     Disk srcUsb("disk-8-1", 1024, "/dev/block/disk-8-1", 2);
     FillDiskInfo(disk2, srcUsb);
     EXPECT_STREQ(disk2.diskId, "disk-8-1");
-    EXPECT_EQ(disk2.type, VOLUME_MANAGER_USB_FLASH);
+    EXPECT_EQ(disk2.type, OH_VOLUME_MANAGER_USB_FLASH);
     EXPECT_EQ(disk2.opticalDriveInfo, nullptr);
     FreeDiskFields(disk2);
 }
 
 HWTEST_F(VolumeManagerNdkTest, FreeVolumeFields_001, TestSize.Level1)
 {
-    VolumeManager_Volume vol1 = {};
+    OH_VolumeManager_Volume vol1 = {};
     vol1.volumeId = strdup("vol-1");
     vol1.diskId = strdup("disk-1");
     vol1.description = strdup("test");
@@ -281,28 +282,28 @@ HWTEST_F(VolumeManagerNdkTest, FreeVolumeFields_001, TestSize.Level1)
     EXPECT_EQ(vol1.path, nullptr);
     EXPECT_EQ(vol1.opticalDiscInfo, nullptr);
 
-    VolumeManager_Volume vol2 = {};
+    OH_VolumeManager_Volume vol2 = {};
     FreeVolumeFields(vol2);
     EXPECT_EQ(vol2.volumeId, nullptr);
 }
 
 HWTEST_F(VolumeManagerNdkTest, GetAllDisks_001, TestSize.Level1)
 {
-    EXPECT_EQ(OH_VolumeManager_GetAllDisks(nullptr, nullptr), VOLUME_MANAGER_INVALID_ARG);
-    size_t count = 0;
-    EXPECT_EQ(OH_VolumeManager_GetAllDisks(nullptr, &count), VOLUME_MANAGER_INVALID_ARG);
-    VolumeManager_Disk *disk = nullptr;
-    EXPECT_EQ(OH_VolumeManager_GetAllDisks(&disk, nullptr), VOLUME_MANAGER_INVALID_ARG);
+    EXPECT_EQ(OH_VolumeManager_GetAllDisks(nullptr, nullptr), OH_VOLUME_MANAGER_INVALID_ARG);
+    uint32_t count = 0;
+    EXPECT_EQ(OH_VolumeManager_GetAllDisks(nullptr, &count), OH_VOLUME_MANAGER_INVALID_ARG);
+    OH_VolumeManager_Disk *disk = nullptr;
+    EXPECT_EQ(OH_VolumeManager_GetAllDisks(&disk, nullptr), OH_VOLUME_MANAGER_INVALID_ARG);
 }
 
 HWTEST_F(VolumeManagerNdkTest, GetAllDisks_002, TestSize.Level1)
 {
-    VolumeManager_Disk *disk = reinterpret_cast<VolumeManager_Disk *>(0xDEAD);
-    size_t count = 999;
+    OH_VolumeManager_Disk *disk = reinterpret_cast<OH_VolumeManager_Disk *>(0xDEAD);
+    uint32_t count = 999;
     auto ret = OH_VolumeManager_GetAllDisks(&disk, &count);
-    EXPECT_TRUE(ret == VOLUME_MANAGER_OK || ret == VOLUME_MANAGER_IPC_FAILED ||
-                ret == VOLUME_MANAGER_PERMISSION_DENIED || ret == VOLUME_MANAGER_UNKNOWN_ERROR);
-    if (ret != VOLUME_MANAGER_OK) {
+    EXPECT_TRUE(ret == OH_VOLUME_MANAGER_OK || ret == OH_VOLUME_MANAGER_IPC_FAILED ||
+                ret == OH_VOLUME_MANAGER_PERMISSION_DENIED);
+    if (ret != OH_VOLUME_MANAGER_OK) {
         EXPECT_EQ(disk, nullptr);
         EXPECT_EQ(count, 0);
     }
@@ -315,21 +316,21 @@ HWTEST_F(VolumeManagerNdkTest, GetAllDisks_002, TestSize.Level1)
 
 HWTEST_F(VolumeManagerNdkTest, GetAllVolumes_001, TestSize.Level1)
 {
-    EXPECT_EQ(OH_VolumeManager_GetAllVolumes(nullptr, nullptr), VOLUME_MANAGER_INVALID_ARG);
-    size_t count = 0;
-    EXPECT_EQ(OH_VolumeManager_GetAllVolumes(nullptr, &count), VOLUME_MANAGER_INVALID_ARG);
-    VolumeManager_Volume *volume = nullptr;
-    EXPECT_EQ(OH_VolumeManager_GetAllVolumes(&volume, nullptr), VOLUME_MANAGER_INVALID_ARG);
+    EXPECT_EQ(OH_VolumeManager_GetAllVolumes(nullptr, nullptr), OH_VOLUME_MANAGER_INVALID_ARG);
+    uint32_t count = 0;
+    EXPECT_EQ(OH_VolumeManager_GetAllVolumes(nullptr, &count), OH_VOLUME_MANAGER_INVALID_ARG);
+    OH_VolumeManager_Volume *volume = nullptr;
+    EXPECT_EQ(OH_VolumeManager_GetAllVolumes(&volume, nullptr), OH_VOLUME_MANAGER_INVALID_ARG);
 }
 
 HWTEST_F(VolumeManagerNdkTest, GetAllVolumes_002, TestSize.Level1)
 {
-    VolumeManager_Volume *volume = reinterpret_cast<VolumeManager_Volume *>(0xDEAD);
-    size_t count = 999;
+    OH_VolumeManager_Volume *volume = reinterpret_cast<OH_VolumeManager_Volume *>(0xDEAD);
+    uint32_t count = 999;
     auto ret = OH_VolumeManager_GetAllVolumes(&volume, &count);
-    EXPECT_TRUE(ret == VOLUME_MANAGER_OK || ret == VOLUME_MANAGER_IPC_FAILED ||
-                ret == VOLUME_MANAGER_PERMISSION_DENIED || ret == VOLUME_MANAGER_UNKNOWN_ERROR);
-    if (ret != VOLUME_MANAGER_OK) {
+    EXPECT_TRUE(ret == OH_VOLUME_MANAGER_OK || ret == OH_VOLUME_MANAGER_IPC_FAILED ||
+                ret == OH_VOLUME_MANAGER_PERMISSION_DENIED);
+    if (ret != OH_VOLUME_MANAGER_OK) {
         EXPECT_EQ(volume, nullptr);
         EXPECT_EQ(count, 0);
     }
@@ -342,29 +343,33 @@ HWTEST_F(VolumeManagerNdkTest, GetAllVolumes_002, TestSize.Level1)
 
 HWTEST_F(VolumeManagerNdkTest, FreeDisks_001, TestSize.Level1)
 {
-    OH_VolumeManager_FreeDisks(nullptr, 0);
+    EXPECT_EQ(OH_VolumeManager_FreeDisks(nullptr, 0), OH_VOLUME_MANAGER_INVALID_ARG);
 
-    VolumeManager_Disk *emptyDisk = static_cast<VolumeManager_Disk *>(calloc(1, sizeof(VolumeManager_Disk)));
+    OH_VolumeManager_Disk *emptyDisk =
+        static_cast<OH_VolumeManager_Disk *>(calloc(1, sizeof(OH_VolumeManager_Disk)));
     ASSERT_NE(emptyDisk, nullptr);
-    OH_VolumeManager_FreeDisks(emptyDisk, 0);
+    EXPECT_EQ(OH_VolumeManager_FreeDisks(emptyDisk, 0), OH_VOLUME_MANAGER_OK);
 
-    VolumeManager_Disk *disk1 = static_cast<VolumeManager_Disk *>(calloc(1, sizeof(VolumeManager_Disk)));
+    OH_VolumeManager_Disk *disk1 =
+        static_cast<OH_VolumeManager_Disk *>(calloc(1, sizeof(OH_VolumeManager_Disk)));
     ASSERT_NE(disk1, nullptr);
     disk1->diskId = strdup("disk-1");
     disk1->volumeIdsCount = 1;
     disk1->volumeIds = static_cast<const char **>(calloc(1, sizeof(char *)));
     disk1->volumeIds[0] = strdup("vol-1");
     disk1->opticalDriveInfo = strdup("{}");
-    OH_VolumeManager_FreeDisks(disk1, 1);
+    EXPECT_EQ(OH_VolumeManager_FreeDisks(disk1, 1), OH_VOLUME_MANAGER_OK);
 
-    VolumeManager_Disk *disk2 = static_cast<VolumeManager_Disk *>(calloc(1, sizeof(VolumeManager_Disk)));
+    OH_VolumeManager_Disk *disk2 =
+        static_cast<OH_VolumeManager_Disk *>(calloc(1, sizeof(OH_VolumeManager_Disk)));
     ASSERT_NE(disk2, nullptr);
     disk2->diskId = strdup("disk-2");
     disk2->volumeIds = nullptr;
     disk2->opticalDriveInfo = nullptr;
-    OH_VolumeManager_FreeDisks(disk2, 1);
+    EXPECT_EQ(OH_VolumeManager_FreeDisks(disk2, 1), OH_VOLUME_MANAGER_OK);
 
-    VolumeManager_Disk *disk3 = static_cast<VolumeManager_Disk *>(calloc(2, sizeof(VolumeManager_Disk)));
+    OH_VolumeManager_Disk *disk3 =
+        static_cast<OH_VolumeManager_Disk *>(calloc(2, sizeof(OH_VolumeManager_Disk)));
     ASSERT_NE(disk3, nullptr);
     disk3[0].diskId = strdup("a");
     disk3[1].diskId = strdup("b");
@@ -374,13 +379,15 @@ HWTEST_F(VolumeManagerNdkTest, FreeDisks_001, TestSize.Level1)
 
 HWTEST_F(VolumeManagerNdkTest, FreeVolumes_001, TestSize.Level1)
 {
-    OH_VolumeManager_FreeVolumes(nullptr, 0);
+    EXPECT_EQ(OH_VolumeManager_FreeVolumes(nullptr, 0), OH_VOLUME_MANAGER_INVALID_ARG);
 
-    VolumeManager_Volume *emptyVol = static_cast<VolumeManager_Volume *>(calloc(1, sizeof(VolumeManager_Volume)));
+    OH_VolumeManager_Volume *emptyVol =
+        static_cast<OH_VolumeManager_Volume *>(calloc(1, sizeof(OH_VolumeManager_Volume)));
     ASSERT_NE(emptyVol, nullptr);
-    OH_VolumeManager_FreeVolumes(emptyVol, 0);
+    EXPECT_EQ(OH_VolumeManager_FreeVolumes(emptyVol, 0), OH_VOLUME_MANAGER_OK);
 
-    VolumeManager_Volume *vol1 = static_cast<VolumeManager_Volume *>(calloc(1, sizeof(VolumeManager_Volume)));
+    OH_VolumeManager_Volume *vol1 =
+        static_cast<OH_VolumeManager_Volume *>(calloc(1, sizeof(OH_VolumeManager_Volume)));
     ASSERT_NE(vol1, nullptr);
     vol1->volumeId = strdup("vol-1");
     vol1->diskId = strdup("disk-1");
@@ -388,13 +395,15 @@ HWTEST_F(VolumeManagerNdkTest, FreeVolumes_001, TestSize.Level1)
     vol1->fsType = strdup("udf");
     vol1->path = strdup("/mnt");
     vol1->opticalDiscInfo = strdup("{}");
-    OH_VolumeManager_FreeVolumes(vol1, 1);
+    EXPECT_EQ(OH_VolumeManager_FreeVolumes(vol1, 1), OH_VOLUME_MANAGER_OK);
 
-    VolumeManager_Volume *vol2 = static_cast<VolumeManager_Volume *>(calloc(1, sizeof(VolumeManager_Volume)));
+    OH_VolumeManager_Volume *vol2 =
+        static_cast<OH_VolumeManager_Volume *>(calloc(1, sizeof(OH_VolumeManager_Volume)));
     ASSERT_NE(vol2, nullptr);
-    OH_VolumeManager_FreeVolumes(vol2, 1);
+    EXPECT_EQ(OH_VolumeManager_FreeVolumes(vol2, 1), OH_VOLUME_MANAGER_OK);
 
-    VolumeManager_Volume *vol3 = static_cast<VolumeManager_Volume *>(calloc(2, sizeof(VolumeManager_Volume)));
+    OH_VolumeManager_Volume *vol3 =
+        static_cast<OH_VolumeManager_Volume *>(calloc(2, sizeof(OH_VolumeManager_Volume)));
     ASSERT_NE(vol3, nullptr);
     vol3[0].volumeId = strdup("a");
     vol3[1].volumeId = strdup("b");
@@ -404,25 +413,25 @@ HWTEST_F(VolumeManagerNdkTest, FreeVolumes_001, TestSize.Level1)
 
 HWTEST_F(VolumeManagerNdkTest, RoundTrip_001, TestSize.Level1)
 {
-    VolumeManager_Disk *disk = nullptr;
-    size_t count = 0;
+    OH_VolumeManager_Disk *disk = nullptr;
+    uint32_t count = 0;
     auto ret = OH_VolumeManager_GetAllDisks(&disk, &count);
-    if (ret == VOLUME_MANAGER_OK && disk != nullptr && count > 0) {
+    if (ret == OH_VOLUME_MANAGER_OK && disk != nullptr && count > 0) {
         OH_VolumeManager_FreeDisks(disk, count);
         disk = nullptr;
     }
-    if (ret != VOLUME_MANAGER_OK) {
+    if (ret != OH_VOLUME_MANAGER_OK) {
         EXPECT_EQ(disk, nullptr);
     }
 
-    VolumeManager_Volume *volume = nullptr;
-    size_t vcount = 0;
+    OH_VolumeManager_Volume *volume = nullptr;
+    uint32_t vcount = 0;
     auto vret = OH_VolumeManager_GetAllVolumes(&volume, &vcount);
-    if (vret == VOLUME_MANAGER_OK && volume != nullptr && vcount > 0) {
+    if (vret == OH_VOLUME_MANAGER_OK && volume != nullptr && vcount > 0) {
         OH_VolumeManager_FreeVolumes(volume, vcount);
         volume = nullptr;
     }
-    if (vret != VOLUME_MANAGER_OK) {
+    if (vret != OH_VOLUME_MANAGER_OK) {
         EXPECT_EQ(volume, nullptr);
     }
 }
@@ -431,29 +440,32 @@ HWTEST_F(VolumeManagerNdkTest, RoundTrip_001, TestSize.Level1)
 HWTEST_F(VolumeManagerNdkTest, ComputeVerifyProgress_001, TestSize.Level1)
 {
     BurnProgressState state;
+    state.verifyEnabled = true;
     state.verifyDurationMs = 10000;
     auto now = std::chrono::steady_clock::now();
     uint32_t result = ComputeVerifyProgress(state, now);
     EXPECT_TRUE(state.verifying);
-    EXPECT_EQ(state.displayed, 0u);
-    EXPECT_EQ(result, 0u);
+    EXPECT_EQ(state.displayed, 90u);
+    EXPECT_EQ(result, 90u);
 }
 
 HWTEST_F(VolumeManagerNdkTest, ComputeVerifyProgress_002, TestSize.Level1)
 {
     BurnProgressState state;
     state.verifying = true;
+    state.verifyEnabled = true;
     state.verifyDurationMs = 10000;
     auto now = std::chrono::steady_clock::now();
     state.verifyStart = now - std::chrono::milliseconds(5000);
     uint32_t result = ComputeVerifyProgress(state, now);
-    EXPECT_EQ(result, 49u);
+    EXPECT_EQ(result, 94u);
 }
 
 HWTEST_F(VolumeManagerNdkTest, ComputeVerifyProgress_003, TestSize.Level1)
 {
     BurnProgressState state;
     state.verifying = true;
+    state.verifyEnabled = true;
     state.verifyDurationMs = 10000;
     auto now = std::chrono::steady_clock::now();
     state.verifyStart = now - std::chrono::milliseconds(10000);
@@ -474,6 +486,7 @@ HWTEST_F(VolumeManagerNdkTest, ComputeVerifyProgress_005, TestSize.Level1)
 {
     BurnProgressState state;
     state.verifying = true;
+    state.verifyEnabled = true;
     state.verifyDurationMs = 10000;
     auto now = std::chrono::steady_clock::now();
     state.verifyStart = now - std::chrono::milliseconds(10000);
@@ -484,13 +497,83 @@ HWTEST_F(VolumeManagerNdkTest, ComputeVerifyProgress_005, TestSize.Level1)
     EXPECT_EQ(result2, 99u);
     EXPECT_GE(state.displayed, result1);
 }
+
+HWTEST_F(VolumeManagerNdkTest, ComputeBurnProgress_NormalPhase_001, TestSize.Level1)
+{
+    BurnProgressState state;
+    BurnPhase phases[] = {{BurnPhaseKind::REAL, 100, 10000}};
+    state.phases = phases;
+    state.phaseCount = 1;
+    auto now = std::chrono::steady_clock::now();
+    state.phaseStart = now - std::chrono::milliseconds(5000);
+    uint32_t result = ComputeBurnProgress(state, 90, now);
+    EXPECT_FALSE(state.verifying);
+    EXPECT_EQ(result, 90u);
+}
+
+HWTEST_F(VolumeManagerNdkTest, ComputeBurnProgress_VerifyCompressed_001, TestSize.Level1)
+{
+    BurnProgressState state;
+    BurnPhase phases[] = {{BurnPhaseKind::REAL, 100, 10000}};
+    state.phases = phases;
+    state.phaseCount = 1;
+    state.verifyEnabled = true;
+    auto now = std::chrono::steady_clock::now();
+    state.phaseStart = now - std::chrono::milliseconds(5000);
+    uint32_t result = ComputeBurnProgress(state, 50, now);
+    EXPECT_FALSE(state.verifying);
+    EXPECT_EQ(result, 45u);
+}
+
+HWTEST_F(VolumeManagerNdkTest, ComputeBurnProgress_VerifyCompressed_002, TestSize.Level1)
+{
+    BurnProgressState state;
+    BurnPhase phases[] = {{BurnPhaseKind::REAL, 100, 10000}};
+    state.phases = phases;
+    state.phaseCount = 1;
+    state.verifyEnabled = true;
+    state.sawRawBelowDone = true;
+    auto now = std::chrono::steady_clock::now();
+    state.phaseStart = now - std::chrono::milliseconds(5000);
+    uint32_t result = ComputeBurnProgress(state, BURN_RAW_WRITE_DONE, now);
+    EXPECT_FALSE(state.verifying);
+    EXPECT_EQ(result, BURN_VERIFY_BASE_PROGRESS);
+}
 #endif // PC_CAPABILITY_ENABLE
 
 #ifdef PC_CAPABILITY_ENABLE
 static bool g_callbackCalled = false;
+static std::vector<uint32_t> g_reportValues;
 void PollTestCallback(uint32_t progress)
 {
     g_callbackCalled = true;
+}
+
+void ReportRangeCallback(uint32_t progress)
+{
+    g_reportValues.push_back(progress);
+}
+
+HWTEST_F(VolumeManagerNdkTest, ReportProgressRange_001, TestSize.Level1)
+{
+    g_reportValues.clear();
+    ReportProgressRange(80, 90, ReportRangeCallback);
+    ASSERT_FALSE(g_reportValues.empty());
+    EXPECT_EQ(g_reportValues.front(), 81u);
+    EXPECT_EQ(g_reportValues.back(), 90u);
+    uint32_t last = 80;
+    for (uint32_t value : g_reportValues) {
+        EXPECT_GE(value, last);
+        EXPECT_LE(value, 90u);
+        last = value;
+    }
+}
+
+HWTEST_F(VolumeManagerNdkTest, ReportProgressRange_002, TestSize.Level1)
+{
+    g_reportValues.clear();
+    ReportProgressRange(90, 90, ReportRangeCallback);
+    EXPECT_TRUE(g_reportValues.empty());
 }
 
 HWTEST_F(VolumeManagerNdkTest, PollBurnProgress_001, TestSize.Level1)
@@ -514,8 +597,15 @@ HWTEST_F(VolumeManagerNdkTest, PollBurnProgress_002, TestSize.Level1)
     state.verifyEnabled = true;
     state.verifyDurationMs = 10000;
     auto now = std::chrono::steady_clock::now();
+    uint32_t staleResult = ComputeBurnProgress(state, BURN_RAW_VERIFY_STAGE, now);
+    EXPECT_FALSE(state.verifying);
+    EXPECT_LT(staleResult, BURN_VERIFY_BASE_PROGRESS);
+    uint32_t writeResult = ComputeBurnProgress(state, 50, now);
+    EXPECT_FALSE(state.verifying);
+    EXPECT_LT(writeResult, BURN_VERIFY_BASE_PROGRESS);
     uint32_t result = ComputeBurnProgress(state, BURN_RAW_VERIFY_STAGE, now);
     EXPECT_TRUE(state.verifying);
+    EXPECT_GE(result, BURN_VERIFY_BASE_PROGRESS);
     EXPECT_LE(result, 99u);
 }
 
@@ -540,9 +630,10 @@ HWTEST_F(VolumeManagerNdkTest, PollBurnProgress_Verifying, TestSize.Level1)
     });
     BurnProgressState progress;
     progress.verifying = true;
+    progress.verifyEnabled = true;
     progress.verifyStart = std::chrono::steady_clock::now();
     progress.verifyDurationMs = 10000;
-    progress.displayed = 0;
+    progress.displayed = BURN_VERIFY_BASE_PROGRESS;
     uint32_t lastReportedProgress = 0;
     g_callbackCalled = false;
     PollBurnProgress(future, "vol-verify", progress, lastReportedProgress, PollTestCallback);

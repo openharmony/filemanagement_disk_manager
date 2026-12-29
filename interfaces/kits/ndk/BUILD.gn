@@ -71,7 +71,7 @@ ohos_ndk_library("libohvolumemanager") {
   output_name = "ohvolumemanager"
   output_extension = "so"
   ndk_description_file = "./liboh_volume_manager.ndk.json"
-  min_compact_version = "26"
+  min_compact_version = "26.1.0"
   system_capability = "SystemCapability.FileManagement.StorageService.Volume"
   system_capability_headers = [
     "filemanagement/volumemanager/volume_manager_error_code.h",
