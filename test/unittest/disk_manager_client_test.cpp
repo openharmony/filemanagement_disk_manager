@@ -986,6 +986,13 @@ HWTEST_F(DiskManagerClientTest, BurnTest002, TestSize.Level1)
     GTEST_LOG_(INFO) << "BurnTest002 End";
 }
 
+HWTEST_F(DiskManagerClientTest, BurnForNdkTest001, TestSize.Level1)
+{
+    DiskManagerClient &client = DiskManagerClient::GetInstance();
+    client.ResetProxy();
+    EXPECT_NE(client.BurnForNdk("", "{}"), E_OK);
+}
+
 /**
  * @tc.name: CreateIsoImageTest002
  * @tc.desc: 测试 CreateIsoImage 传入空 volumeId，ResetProxy 后 IPC 失败预期返回非 E_OK。

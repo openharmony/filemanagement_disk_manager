@@ -196,7 +196,7 @@ void CommonEventPublisher::PublishOpticalDriveVolumeStateChange(
     wantParams.SetParam("diskType", AAFwk::String::Box(std::to_string(volume.GetFlags())));
     wantParams.SetParam("state", AAFwk::Integer::Box(static_cast<int32_t>(opticalState)));
     wantParams.SetParam("path", AAFwk::String::Box(volume.GetPath()));
-    wantParams.SetParam("fsType", AAFwk::Integer::Box(volume.GetFsType()));
+    wantParams.SetParam("fsType", AAFwk::String::Box(volume.GetFsTypeString()));
     opticalWant.SetAction(EventFwk::CommonEventSupport::COMMON_EVENT_EXTERNAL_STORAGE_STATE_CHANGE);
     opticalWant.SetParams(wantParams);
     EventFwk::CommonEventData opticalData{opticalWant};

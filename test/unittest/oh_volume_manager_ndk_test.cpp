@@ -75,8 +75,22 @@ HWTEST_F(VolumeManagerNdkTest, Convert2NdkErrNum_001, TestSize.Level1)
     EXPECT_EQ(Convert2NdkErrNum(E_BURN_FAILED), OH_VOLUME_MANAGER_BURN_FAILED);
     EXPECT_EQ(Convert2NdkErrNum(E_FILE_TOO_LARGE), OH_VOLUME_MANAGER_FILE_TOO_LARGE);
     EXPECT_EQ(Convert2NdkErrNum(E_BURN_NOSPC), OH_VOLUME_MANAGER_INSUFFICIENT_SPACE);
+    EXPECT_EQ(Convert2NdkErrNum(E_BURN_VERIFY_FAILED), OH_VOLUME_MANAGER_BURN_VERIFY_FAILED);
     EXPECT_EQ(static_cast<int32_t>(Convert2NdkErrNum(99999)), 99999);
 }
+
+#ifdef PC_CAPABILITY_ENABLE
+HWTEST_F(VolumeManagerNdkTest, BuildNdkBurnOptions_DirUri_001, TestSize.Level1)
+{
+    OH_VolumeManager_BurnOption option {};
+    option.dirUri = const_cast<char *>("file://com.demo/data/storage/el2/base/files/a.iso");
+    option.fsType = const_cast<char *>("iso9660");
+    option.isIsoImage = true;
+    std::string options = BuildNdkBurnOptions(option);
+    EXPECT_NE(options.find("burnPath=file://com.demo/data/storage/el2/base/files/a.iso"), std::string::npos);
+    EXPECT_NE(options.find("fsType=iso9660"), std::string::npos);
+}
+#endif
 
 HWTEST_F(VolumeManagerNdkTest, StrDupUnsafe_001, TestSize.Level1)
 {

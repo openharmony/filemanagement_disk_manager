@@ -88,4 +88,7 @@ interface OHOS.DiskManager.IDiskManager {
     [ipccode 57] void MountDmDevice([in] String diskId, [in] String dmPath, [in] String dstPath,
                                      [in] String fsType, [in] MountParam mountParam);
     [ipccode 58] void FormatDmDevice([in] String diskId, [in] String dmPath, [in] String fsType);
+
+    /* ---------- NDK 刻录接口 ---------- */
+    [ipccode 59] void BurnForNdk([in] String volumeId, [in] String burnOptions);
 }

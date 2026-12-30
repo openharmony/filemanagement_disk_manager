@@ -137,6 +137,12 @@ typedef enum OH_VolumeManager_ErrorCode {
      * @since 26.1.0
      */
     OH_VOLUME_MANAGER_INSUFFICIENT_SPACE = 13600040,
+    /**
+     * @brief The burning is successful, but the data consistency check fails.
+     *
+     * @since 26.1.0
+     */
+    OH_VOLUME_MANAGER_BURN_VERIFY_FAILED = 13600041,
 } OH_VolumeManager_ErrorCode;
 
 #ifdef __cplusplus

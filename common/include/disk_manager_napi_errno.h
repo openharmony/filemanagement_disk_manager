@@ -76,6 +76,11 @@ enum class DiskManagerNativeErr : int32_t {
     E_BURN_FAILED = STORAGE_SERVICE_SYS_CAP_TAG + 1805,
     E_BURN_NOSPC = STORAGE_SERVICE_SYS_CAP_TAG + 1806,
     E_FILE_TOO_LARGE = STORAGE_SERVICE_SYS_CAP_TAG + 1807,
+    E_BURN_VERIFY_FAILED = STORAGE_SERVICE_SYS_CAP_TAG + 30,
+    E_DISC_TYPE_NOT_SUPPORTED = STORAGE_SERVICE_SYS_CAP_TAG + 1831,
+    E_DISC_CLOSE_NOT_SUPPORTED = STORAGE_SERVICE_SYS_CAP_TAG + 1832,
+    E_INCREMENTAL_BURN_NOT_SUPPORTED = STORAGE_SERVICE_SYS_CAP_TAG + 1833,
+    E_OPTICAL_DRIVE_BUSY = STORAGE_SERVICE_SYS_CAP_TAG + 1834,
 
     // data disk format reentrancy errno
     E_BUSY = STORAGE_SERVICE_SYS_CAP_TAG + 1907,
@@ -113,11 +118,16 @@ enum class DiskManagerJsErr : int32_t {
     E_JS_ERASE_FAILED = STORAGE_SERVICE_SYS_CAP_TAG + 26,
     E_JS_EJECT_FAILED = STORAGE_SERVICE_SYS_CAP_TAG + 27,
     E_JS_BURN_FAILED = STORAGE_SERVICE_SYS_CAP_TAG + 28,
-    E_JS_BURN_NOSPC = 13900025,  // FILEIO_SYS_CAP_TAG + E_NOSPC, aligned with n_error.h ENOSPC
-    E_JS_FILE_TOO_LARGE = STORAGE_SERVICE_SYS_CAP_TAG + 35,
     E_JS_FORMAT_PARTITION_ERROR = STORAGE_SERVICE_SYS_CAP_TAG + 32,
     E_JS_QUERY_VOLUME_IN_USE_ERROR = STORAGE_SERVICE_SYS_CAP_TAG + 33,
     E_JS_BUSY = STORAGE_SERVICE_SYS_CAP_TAG + 34,
+    E_JS_DISC_TYPE_NOT_SUPPORTED = STORAGE_SERVICE_SYS_CAP_TAG + 35,
+    E_JS_DISC_CLOSE_NOT_SUPPORTED = STORAGE_SERVICE_SYS_CAP_TAG + 36,
+    E_JS_INCREMENTAL_BURN_NOT_SUPPORTED = STORAGE_SERVICE_SYS_CAP_TAG + 37,
+    E_JS_OPTICAL_DRIVE_BUSY = STORAGE_SERVICE_SYS_CAP_TAG + 38,
+    E_JS_FILE_TOO_LARGE = STORAGE_SERVICE_SYS_CAP_TAG + 39,
+    E_JS_BURN_NOSPC = STORAGE_SERVICE_SYS_CAP_TAG + 40,
+    E_JS_BURN_VERIFY_FAILED = STORAGE_SERVICE_SYS_CAP_TAG + 41,
 };
 
 constexpr int32_t E_OK = static_cast<int32_t>(DiskManagerNativeErr::E_OK);
@@ -177,6 +187,14 @@ constexpr int32_t E_EJECT_FAILED = static_cast<int32_t>(DiskManagerNativeErr::E_
 constexpr int32_t E_BURN_FAILED = static_cast<int32_t>(DiskManagerNativeErr::E_BURN_FAILED);
 constexpr int32_t E_BURN_NOSPC = static_cast<int32_t>(DiskManagerNativeErr::E_BURN_NOSPC);
 constexpr int32_t E_FILE_TOO_LARGE = static_cast<int32_t>(DiskManagerNativeErr::E_FILE_TOO_LARGE);
+constexpr int32_t E_BURN_VERIFY_FAILED = static_cast<int32_t>(DiskManagerNativeErr::E_BURN_VERIFY_FAILED);
+constexpr int32_t E_DISC_TYPE_NOT_SUPPORTED =
+    static_cast<int32_t>(DiskManagerNativeErr::E_DISC_TYPE_NOT_SUPPORTED);
+constexpr int32_t E_DISC_CLOSE_NOT_SUPPORTED =
+    static_cast<int32_t>(DiskManagerNativeErr::E_DISC_CLOSE_NOT_SUPPORTED);
+constexpr int32_t E_INCREMENTAL_BURN_NOT_SUPPORTED =
+    static_cast<int32_t>(DiskManagerNativeErr::E_INCREMENTAL_BURN_NOT_SUPPORTED);
+constexpr int32_t E_OPTICAL_DRIVE_BUSY = static_cast<int32_t>(DiskManagerNativeErr::E_OPTICAL_DRIVE_BUSY);
 
 constexpr int32_t E_PERMISSION = static_cast<int32_t>(DiskManagerJsErr::E_PERMISSION);
 constexpr int32_t E_PERMISSION_SYS = static_cast<int32_t>(DiskManagerJsErr::E_PERMISSION_SYS);
@@ -218,8 +236,18 @@ constexpr int32_t E_JS_ISO_WRITE_FAILED = static_cast<int32_t>(DiskManagerJsErr:
 constexpr int32_t E_JS_ERASE_FAILED = static_cast<int32_t>(DiskManagerJsErr::E_JS_ERASE_FAILED);
 constexpr int32_t E_JS_EJECT_FAILED = static_cast<int32_t>(DiskManagerJsErr::E_JS_EJECT_FAILED);
 constexpr int32_t E_JS_BURN_FAILED = static_cast<int32_t>(DiskManagerJsErr::E_JS_BURN_FAILED);
-constexpr int32_t E_JS_BURN_NOSPC = static_cast<int32_t>(DiskManagerJsErr::E_JS_BURN_NOSPC);
+constexpr int32_t E_JS_DISC_TYPE_NOT_SUPPORTED =
+    static_cast<int32_t>(DiskManagerJsErr::E_JS_DISC_TYPE_NOT_SUPPORTED);
+constexpr int32_t E_JS_DISC_CLOSE_NOT_SUPPORTED =
+    static_cast<int32_t>(DiskManagerJsErr::E_JS_DISC_CLOSE_NOT_SUPPORTED);
+constexpr int32_t E_JS_INCREMENTAL_BURN_NOT_SUPPORTED =
+    static_cast<int32_t>(DiskManagerJsErr::E_JS_INCREMENTAL_BURN_NOT_SUPPORTED);
+constexpr int32_t E_JS_OPTICAL_DRIVE_BUSY =
+    static_cast<int32_t>(DiskManagerJsErr::E_JS_OPTICAL_DRIVE_BUSY);
 constexpr int32_t E_JS_FILE_TOO_LARGE = static_cast<int32_t>(DiskManagerJsErr::E_JS_FILE_TOO_LARGE);
+constexpr int32_t E_JS_BURN_NOSPC = static_cast<int32_t>(DiskManagerJsErr::E_JS_BURN_NOSPC);
+constexpr int32_t E_JS_BURN_VERIFY_FAILED =
+    static_cast<int32_t>(DiskManagerJsErr::E_JS_BURN_VERIFY_FAILED);
 } // namespace OHOS
 
 #endif // DISK_MANAGER_NAPI_ERRNO_H

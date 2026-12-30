@@ -257,6 +257,124 @@ HWTEST_F(DiskManagerProviderTest, OnStop_TestCase_001, TestSize.Level0)
 }
 
 /**
+ * @tc.name: ResolveBurnOptionsPath_Uri_001
+ * @tc.desc: Valid file URI is resolved to path.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerProviderTest, ResolveBurnOptionsPath_Uri_001, TestSize.Level0)
+{
+    DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
+    std::string resolved;
+    EXPECT_EQ(provider.ResolveBurnOptionsPath(
+        "burnPath=file://com.example.test/data/storage/el2/base/files/a.txt\nfsType=udf\n",
+        "com.example.test", 0, resolved), E_OK);
+    EXPECT_EQ(resolved, "burnPath=/data/app/el2/0/base/com.example.test/files/a.txt\nfsType=udf\n");
+}
+
+/**
+ * @tc.name: ResolveBurnOptionsPath_OtherAppUri_001
+ * @tc.desc: URI owned by another app is rejected.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerProviderTest, ResolveBurnOptionsPath_OtherAppUri_001, TestSize.Level0)
+{
+    DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
+    std::string resolved;
+    EXPECT_EQ(provider.ResolveBurnOptionsPath(
+        "burnPath=file://com.other/data/storage/el2/base/files/a.txt\n", "com.demo", 0, resolved),
+        E_PERMISSION_DENIED);
+}
+
+/**
+ * @tc.name: ResolveBurnOptionsPath_InvalidUri_001
+ * @tc.desc: Physical path and non file URI are rejected.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerProviderTest, ResolveBurnOptionsPath_InvalidUri_001, TestSize.Level0)
+{
+    DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
+    std::string resolved;
+    EXPECT_EQ(provider.ResolveBurnOptionsPath("burnPath=/data/a.iso\n", "com.demo", 0, resolved),
+        E_PERMISSION_DENIED);
+    EXPECT_EQ(provider.ResolveBurnOptionsPath("burnPath=datashare://com.demo/a.txt\n", "com.demo", 0, resolved),
+        E_PERMISSION_DENIED);
+}
+
+/**
+ * @tc.name: ResolveBurnOptionsPath_EmptyAndMissing_001
+ * @tc.desc: Empty burnPath, missing burnPath and lines without '=' are preserved.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerProviderTest, ResolveBurnOptionsPath_EmptyAndMissing_001, TestSize.Level0)
+{
+    DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
+    std::string resolved;
+    EXPECT_EQ(provider.ResolveBurnOptionsPath("burnPath=\nfsType=udf\n", "com.demo", 0, resolved), E_OK);
+    EXPECT_EQ(resolved, "burnPath=\nfsType=udf\n");
+    EXPECT_EQ(provider.ResolveBurnOptionsPath("--write\nfsType=udf\n", "com.demo", 0, resolved), E_OK);
+    EXPECT_EQ(resolved, "--write\nfsType=udf\n");
+    EXPECT_EQ(provider.ResolveBurnOptionsPath("", "com.demo", 0, resolved), E_OK);
+    EXPECT_TRUE(resolved.empty());
+}
+
+/**
+ * @tc.name: ResolveBurnOptionsPath_AfsConvertFailed_001
+ * @tc.desc: AFS conversion failure returns E_PARAMS_INVALID.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerProviderTest, ResolveBurnOptionsPath_AfsConvertFailed_001, TestSize.Level0)
+{
+    DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
+    std::string resolved;
+    EXPECT_EQ(provider.ResolveBurnOptionsPath(
+        "burnPath=file://com.demo/data/storage/el2/base/../a.txt\n", "com.demo", 0, resolved),
+        E_PARAMS_INVALID);
+    EXPECT_EQ(provider.ResolveBurnOptionsPath("burnPath=file://com.demo\n", "com.demo", 0, resolved),
+        E_PARAMS_INVALID);
+}
+
+/**
+ * @tc.name: ResolveBurnOptionsPath_EmptyBundle_001
+ * @tc.desc: Empty caller bundle name or mismatched authority is rejected.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerProviderTest, ResolveBurnOptionsPath_EmptyBundle_001, TestSize.Level0)
+{
+    DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
+    std::string resolved;
+    EXPECT_EQ(provider.ResolveBurnOptionsPath(
+        "burnPath=file://com.demo/data/storage/el2/base/files/a.txt\n", "", 0, resolved),
+        E_PERMISSION_DENIED);
+}
+
+/**
+ * @tc.name: BurnForNdk_Path_001
+ * @tc.desc: BurnForNdk converts URI and rejects other app URI.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerProviderTest, BurnForNdk_Path_001, TestSize.Level0)
+{
+    g_accessTokenType = 0;
+    g_hapBundleName = "com.ohos.test";
+    DiskManagerProvider provider(DISK_MANAGER_SA_ID, false);
+    EXPECT_EQ(provider.BurnForNdk("vol-99-99",
+        "burnPath=file://com.ohos.test/data/storage/el2/base/files/a.iso\nfsType=iso9660\nisIsoImage=true\n"),
+        E_PARAMS_INVALID);
+    EXPECT_EQ(provider.BurnForNdk("vol-99-99",
+        "burnPath=file://com.other/data/storage/el2/base/files/a.iso\nfsType=iso9660\nisIsoImage=true\n"),
+        E_PERMISSION_DENIED);
+    g_accessTokenType = 1;
+    g_hapBundleName = "com.ohos.test";
+}
+
+/**
  * @tc.name: GetPartitionTable_TestCase_001
  * @tc.desc: GetPartitionTable with empty diskId returns E_PARAMS_INVALID.
  * @tc.type: FUNC

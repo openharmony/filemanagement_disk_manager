@@ -8079,6 +8079,23 @@ HWTEST_F(DiskManagerTest, CheckBurnOptionsValid_004, TestSize.Level0)
 }
 
 /**
+ * @tc.name: CheckBurnOptionsValid_DiskNameDash_001
+ * @tc.desc: diskName starting with '-' returns E_PARAMS_INVALID.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, CheckBurnOptionsValid_DiskNameDash_001, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    BurnPrepareResult prepResult;
+    prepResult.diskId = "disk-60-5";
+    prepResult.fsType = "iso9660";
+    prepResult.blockVolId = "vol-60-5";
+    std::string burnOptions = "fsType=iso9660\nburnPath=/tmp/test\ndiskName=-evil";
+    EXPECT_EQ(dm.CheckBurnOptionsValid(prepResult, burnOptions), E_PARAMS_INVALID);
+}
+
+/**
  * @tc.name: CheckBurnOptionsValid_005
  * @tc.desc: udf on empty disc returns E_OK.
  * @tc.type: FUNC
@@ -8401,6 +8418,46 @@ HWTEST_F(DiskManagerTest, Burn_008, TestSize.Level0)
     EXPECT_EQ(dm.Burn("vol-40-8", "fsType=iso9660\nburnPath=/tmp/nonexistent\nisIsoImage=true",
                       "test.bundle", 0), E_PARAMS_INVALID);
     GTEST_LOG_(INFO) << "Burn_008 End";
+}
+
+/**
+ * @tc.name: Burn_VerifyFailed_001
+ * @tc.desc: Daemon burn verify failure returns E_BURN_VERIFY_FAILED.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_VerifyFailed_001, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "Burn_VerifyFailed_001 Start";
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-40-10"));
+    VolumeExternal vol = MakeUdfVolume("vol-40-10", "disk-40-10", "uuid-bn-10");
+    vol.SetState(UNMOUNTED);
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(E_BURN_VERIFY_FAILED));
+    EXPECT_EQ(dm.Burn("vol-40-10", "fsType=iso9660\nburnPath=/tmp/nonexistent\nisIsoImage=true",
+                      "test.bundle", 0), E_BURN_VERIFY_FAILED);
+    GTEST_LOG_(INFO) << "Burn_VerifyFailed_001 End";
+}
+
+/**
+ * @tc.name: Burn_IncrementalNotSupported_001
+ * @tc.desc: Daemon incremental burn not supported returns E_INCREMENTAL_BURN_NOT_SUPPORTED.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(DiskManagerTest, Burn_IncrementalNotSupported_001, TestSize.Level0)
+{
+    auto &dm = DiskManager::GetInstance();
+    dm.OnDiskCreated(MakeCdDisk("disk-40-11"));
+    VolumeExternal vol = MakeUdfVolume("vol-40-11", "disk-40-11", "uuid-bn-11");
+    vol.SetState(UNMOUNTED);
+    dm.OnVolumeCreated(vol);
+    auto &sdAdapter = MockStorageDaemonAdapter::GetInstance();
+    EXPECT_CALL(sdAdapter, Burn(_, _, _)).WillOnce(Return(E_INCREMENTAL_BURN_NOT_SUPPORTED));
+    EXPECT_EQ(dm.Burn("vol-40-11", "fsType=iso9660\nburnPath=/tmp/nonexistent\nisIsoImage=true",
+                      "test.bundle", 0), E_INCREMENTAL_BURN_NOT_SUPPORTED);
 }
 
 HWTEST_F(DiskManagerTest, Burn_DaemonNotSupport_001, TestSize.Level0)

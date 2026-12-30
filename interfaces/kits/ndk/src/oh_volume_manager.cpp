@@ -41,6 +41,8 @@ namespace {
 constexpr int32_t DISK_TYPE_SD_FLAG = 1;
 constexpr int32_t DISK_TYPE_USB_FLAG = 2;
 constexpr int32_t DISK_TYPE_CD_FLAG = 3;
+constexpr const char *PLACEHOLDER_VOLUME_ID = "0";
+constexpr const char *ODD_DISK_ID_PREFIX = "vol-11";
 constexpr int32_t VOLUME_STATE_UNMOUNTED = 0;
 constexpr int32_t VOLUME_STATE_CHECKING = 1;
 constexpr int32_t VOLUME_STATE_MOUNTED = 2;
@@ -84,6 +86,7 @@ const std::unordered_map<int32_t, OH_VolumeManager_ErrorCode> g_errCodeTable {
     { OHOS::DiskManager::E_BURN_FAILED,                   OH_VOLUME_MANAGER_BURN_FAILED },
     { OHOS::DiskManager::E_FILE_TOO_LARGE,                OH_VOLUME_MANAGER_FILE_TOO_LARGE },
     { OHOS::DiskManager::E_BURN_NOSPC,                    OH_VOLUME_MANAGER_INSUFFICIENT_SPACE },
+    { OHOS::DiskManager::E_BURN_VERIFY_FAILED,            OH_VOLUME_MANAGER_BURN_VERIFY_FAILED },
 };
 
 OH_VolumeManager_ErrorCode Convert2NdkErrNum(int32_t errNum)
@@ -230,7 +233,7 @@ std::string BuildNdkBurnOptions(const OH_VolumeManager_BurnOption &option)
 {
     std::ostringstream oss;
     AppendOption(oss, "diskName", option.description);
-    AppendOption(oss, "burnPath", option.burnPath);
+    AppendOption(oss, "burnPath", option.dirUri);
     AppendOption(oss, "isIsoImage", option.isIsoImage);
     AppendOption(oss, "burnSpeed", option.burnSpeed);
     AppendOption(oss, "fsType", option.fsType);
@@ -657,6 +660,10 @@ OH_VolumeManager_ErrorCode OH_VolumeManager_GetAllDisks(OH_VolumeManager_Disk **
         LOGE("GetAllDisks failed, err=%{public}d", err);
         return Convert2NdkErrNum(err);
     }
+    vecOfDisk.erase(std::remove_if(vecOfDisk.begin(), vecOfDisk.end(),
+        [](const OHOS::DiskManager::Disk &diskInfo) {
+            return diskInfo.GetDiskType() != DISK_TYPE_CD_FLAG;
+        }), vecOfDisk.end());
     if (vecOfDisk.empty()) {
         return OH_VOLUME_MANAGER_OK;
     }
@@ -692,6 +699,11 @@ OH_VolumeManager_ErrorCode OH_VolumeManager_GetAllVolumes(OH_VolumeManager_Volum
         LOGE("GetAllVolumes failed, err=%{public}d", err);
         return Convert2NdkErrNum(err);
     }
+    vecOfVol.erase(std::remove_if(vecOfVol.begin(), vecOfVol.end(),
+        [](const OHOS::DiskManager::VolumeExternal &volumeInfo) {
+            return volumeInfo.GetId() == PLACEHOLDER_VOLUME_ID ||
+                   volumeInfo.GetId().rfind(ODD_DISK_ID_PREFIX, 0) != 0;
+        }), vecOfVol.end());
     if (vecOfVol.empty()) {
         return OH_VOLUME_MANAGER_OK;
     }
@@ -758,7 +770,7 @@ OH_VolumeManager_ErrorCode OH_VolumeManager_Burn(const char *volumeId,
     SelectBurnPhases(discType, option.isIsoImage, phases, phaseCount, verifyDurationMs);
 
     auto future = std::async(std::launch::async, [&volumeIdStr, &burnOptions]() {
-        return OHOS::DiskManager::DiskManagerClient::GetInstance().Burn(volumeIdStr, burnOptions);
+        return OHOS::DiskManager::DiskManagerClient::GetInstance().BurnForNdk(volumeIdStr, burnOptions);
     });
 
     BurnProgressState progress;
