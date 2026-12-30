@@ -42,25 +42,25 @@ extern "C" {
 #endif
 
 /**
- * @brief Enumerates the error codes of the volume manager module.
+ * @brief Error code of the volume management module.
  *
  * @since 26.1.0
  */
 typedef enum OH_VolumeManager_ErrorCode {
     /**
-     * @brief Operation successful.
+     * @brief The operation is successful.
      *
      * @since 26.1.0
      */
     OH_VOLUME_MANAGER_OK = 0,
     /**
-     * @brief Permission verification failed.
+     * @brief Failed to verify the permission.
      *
      * @since 26.1.0
      */
     OH_VOLUME_MANAGER_PERMISSION_DENIED = 201,
     /**
-     * @brief Invalid input parameter.
+     * @brief The input parameter is invalid.
      *
      * @since 26.1.0
      */
@@ -72,13 +72,13 @@ typedef enum OH_VolumeManager_ErrorCode {
      */
     OH_VOLUME_MANAGER_DEVICE_NOT_SUPPORT = 801,
     /**
-     * @brief IPC error.
+     * @brief The IPC fails.
      *
      * @since 26.1.0
      */
     OH_VOLUME_MANAGER_IPC_FAILED = 13600001,
     /**
-     * @brief Not supported filesystem.
+     * @brief Unsupported file system.
      *
      * @since 26.1.0
      */
@@ -102,47 +102,47 @@ typedef enum OH_VolumeManager_ErrorCode {
      */
     OH_VOLUME_MANAGER_BURN_FAILED = 13600028,
     /**
-     * @brief Unsupported optical disc type.
+     * @brief Unsupported disc type.
      *
      * @since 26.1.0
      */
     OH_VOLUME_MANAGER_UNSUPPORTED_DISC_TYPE = 13600035,
     /**
-     * @brief The disc type does not support closing the first session or performing an incremental disc-at-once close.
+     * @brief The disc type does not support first-time or incremental burn seals.
      *
      * @since 26.1.0
      */
     OH_VOLUME_MANAGER_DISC_CLOSE_NOT_SUPPORTED = 13600036,
     /**
-     * @brief The disc file system does not support incremental burning.
+     * @brief The CD's file system does not support incremental burning.
      *
      * @since 26.1.0
      */
     OH_VOLUME_MANAGER_INCREMENTAL_BURN_NOT_SUPPORTED = 13600037,
     /**
-     * @brief The optical disc device is busy.
+     * @brief The CD-ROM drive is busy.
      *
      * @since 26.1.0
      */
     OH_VOLUME_MANAGER_OPTICAL_DRIVE_BUSY = 13600038,
     /**
-     * @brief The ISO 9660 file system does not support burning files larger than 4GB to a disc.
+     * @brief The ISO9660 file system does not support the size of a single file larger than 4 GB.
      *
      * @since 26.1.0
      */
     OH_VOLUME_MANAGER_FILE_TOO_LARGE = 13600039,
     /**
-     * @brief Insufficient disc space.
+     * @brief There is not enough free space on the CD.
      *
      * @since 26.1.0
      */
     OH_VOLUME_MANAGER_INSUFFICIENT_SPACE = 13600040,
     /**
-     * @brief The burning is successful, but the data consistency check fails.
+     * @brief Burn succeeded but data consistency check failed.
      *
      * @since 26.1.0
      */
-    OH_VOLUME_MANAGER_BURN_VERIFY_FAILED = 13600041,
+    OH_VOLUME_MANAGER_DATA_CONSISTENCY_VERIFY_FAILED = 13600041,
 } OH_VolumeManager_ErrorCode;
 
 #ifdef __cplusplus

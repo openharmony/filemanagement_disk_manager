@@ -63,6 +63,7 @@ constexpr uint32_t BURN_PROGRESS_FINISH_MIN_STEPS = 10;
 constexpr uint32_t BURN_PROGRESS_FINISH_MAX_STEPS = 40;
 constexpr int32_t VERIFY_PROGRESS_CD_DURATION_MS = 5 * 60 * 1000;
 constexpr int32_t VERIFY_PROGRESS_DVD_DURATION_MS = 10 * 60 * 1000;
+constexpr char ISO_IMAGE_SUFFIX[] = ".iso";
 #endif
 
 const std::unordered_map<int32_t, OH_VolumeManager_ErrorCode> g_errCodeTable {
@@ -86,7 +87,7 @@ const std::unordered_map<int32_t, OH_VolumeManager_ErrorCode> g_errCodeTable {
     { OHOS::DiskManager::E_BURN_FAILED,                   OH_VOLUME_MANAGER_BURN_FAILED },
     { OHOS::DiskManager::E_FILE_TOO_LARGE,                OH_VOLUME_MANAGER_FILE_TOO_LARGE },
     { OHOS::DiskManager::E_BURN_NOSPC,                    OH_VOLUME_MANAGER_INSUFFICIENT_SPACE },
-    { OHOS::DiskManager::E_BURN_VERIFY_FAILED,            OH_VOLUME_MANAGER_BURN_VERIFY_FAILED },
+    { OHOS::DiskManager::E_BURN_VERIFY_FAILED,            OH_VOLUME_MANAGER_DATA_CONSISTENCY_VERIFY_FAILED },
 };
 
 OH_VolumeManager_ErrorCode Convert2NdkErrNum(int32_t errNum)
@@ -227,6 +228,16 @@ void AppendOption(std::ostringstream &oss, const char *key, const char *val)
 void AppendOption(std::ostringstream &oss, const char *key, bool val)
 {
     oss << key << '=' << (val ? "true" : "false") << '\n';
+}
+
+bool HasIsoImageSuffix(const char *path)
+{
+    const std::string pathStr(path);
+    constexpr size_t suffixLen = sizeof(ISO_IMAGE_SUFFIX) - 1;
+    if (pathStr.size() < suffixLen) {
+        return false;
+    }
+    return pathStr.compare(pathStr.size() - suffixLen, suffixLen, ISO_IMAGE_SUFFIX) == 0;
 }
 
 std::string BuildNdkBurnOptions(const OH_VolumeManager_BurnOption &option)
@@ -485,10 +496,12 @@ void ReportProgressRange(uint32_t fromProgress, uint32_t toProgress, void (*call
     }
 }
 
-// Emit the final 100 in small steps to avoid a visual jump from a low value.
 void ReportBurnComplete(uint32_t fromProgress, void (*callback)(uint32_t))
 {
-    ReportProgressRange(fromProgress, BURN_PROGRESS_COMPLETE, callback);
+    if (fromProgress >= BURN_PROGRESS_COMPLETE) {
+        return;
+    }
+    callback(BURN_PROGRESS_COMPLETE);
 }
 
 bool GetOpticalDiscType(const std::string &volumeId, std::string &discType)
@@ -753,7 +766,15 @@ OH_VolumeManager_ErrorCode OH_VolumeManager_Burn(const char *volumeId,
         LOGE("Burn invalid param");
         return OH_VOLUME_MANAGER_INVALID_ARG;
     }
-
+    if (option.dirUri == nullptr || option.fsType == nullptr || option.burnSpeed == nullptr ||
+        option.description == nullptr || option.description[0] == '\0') {
+        LOGE("Burn invalid option");
+        return OH_VOLUME_MANAGER_INVALID_ARG;
+    }
+    if (option.isIsoImage && !HasIsoImageSuffix(option.dirUri)) {
+        LOGE("Burn iso image suffix invalid");
+        return OH_VOLUME_MANAGER_INVALID_INPUT;
+    }
     std::string volumeIdStr(volumeId);
     std::string discType;
     if (GetOpticalDiscType(volumeIdStr, discType) && discType.find("BD") != std::string::npos) {

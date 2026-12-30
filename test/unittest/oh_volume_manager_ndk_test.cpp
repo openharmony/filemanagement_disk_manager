@@ -75,7 +75,7 @@ HWTEST_F(VolumeManagerNdkTest, Convert2NdkErrNum_001, TestSize.Level1)
     EXPECT_EQ(Convert2NdkErrNum(E_BURN_FAILED), OH_VOLUME_MANAGER_BURN_FAILED);
     EXPECT_EQ(Convert2NdkErrNum(E_FILE_TOO_LARGE), OH_VOLUME_MANAGER_FILE_TOO_LARGE);
     EXPECT_EQ(Convert2NdkErrNum(E_BURN_NOSPC), OH_VOLUME_MANAGER_INSUFFICIENT_SPACE);
-    EXPECT_EQ(Convert2NdkErrNum(E_BURN_VERIFY_FAILED), OH_VOLUME_MANAGER_BURN_VERIFY_FAILED);
+    EXPECT_EQ(Convert2NdkErrNum(E_BURN_VERIFY_FAILED), OH_VOLUME_MANAGER_DATA_CONSISTENCY_VERIFY_FAILED);
     EXPECT_EQ(static_cast<int32_t>(Convert2NdkErrNum(99999)), 99999);
 }
 
@@ -89,6 +89,129 @@ HWTEST_F(VolumeManagerNdkTest, BuildNdkBurnOptions_DirUri_001, TestSize.Level1)
     std::string options = BuildNdkBurnOptions(option);
     EXPECT_NE(options.find("burnPath=file://com.demo/data/storage/el2/base/files/a.iso"), std::string::npos);
     EXPECT_NE(options.find("fsType=iso9660"), std::string::npos);
+}
+
+HWTEST_F(VolumeManagerNdkTest, Burn_EmptyDescription_001, TestSize.Level1)
+{
+    OH_VolumeManager_BurnOption option {};
+    option.dirUri = const_cast<char *>("file://com.demo/data/storage/el2/base/files/a");
+    option.fsType = const_cast<char *>("iso9660");
+    option.burnSpeed = const_cast<char *>("4");
+    option.description = const_cast<char *>("");
+    auto err = OH_VolumeManager_Burn("vol-11-0", option, [](uint32_t) {});
+    EXPECT_EQ(err, OH_VOLUME_MANAGER_INVALID_ARG);
+}
+
+HWTEST_F(VolumeManagerNdkTest, Burn_NullDescription_001, TestSize.Level1)
+{
+    OH_VolumeManager_BurnOption option {};
+    option.dirUri = const_cast<char *>("file://com.demo/data/storage/el2/base/files/a");
+    option.fsType = const_cast<char *>("iso9660");
+    option.burnSpeed = const_cast<char *>("4");
+    option.description = nullptr;
+    auto err = OH_VolumeManager_Burn("vol-11-0", option, [](uint32_t) {});
+    EXPECT_EQ(err, OH_VOLUME_MANAGER_INVALID_ARG);
+}
+
+HWTEST_F(VolumeManagerNdkTest, HasIsoImageSuffix_001, TestSize.Level1)
+{
+    EXPECT_TRUE(HasIsoImageSuffix("file://com.demo/data/a.iso"));
+    EXPECT_FALSE(HasIsoImageSuffix("a"));
+    EXPECT_FALSE(HasIsoImageSuffix("file://com.demo/data/a"));
+    EXPECT_FALSE(HasIsoImageSuffix("file://com.demo/data/a.iso.bak"));
+    EXPECT_FALSE(HasIsoImageSuffix("file://com.demo/data/a.ISO"));
+}
+
+static int g_burnCallbackCount = 0;
+void CountBurnCallback(uint32_t)
+{
+    ++g_burnCallbackCount;
+}
+
+HWTEST_F(VolumeManagerNdkTest, Burn_IsoSuffixInvalid_001, TestSize.Level1)
+{
+    g_burnCallbackCount = 0;
+    OH_VolumeManager_BurnOption option {};
+    option.dirUri = const_cast<char *>("file://com.demo/data/storage/el2/base/files/dir");
+    option.fsType = const_cast<char *>("iso9660");
+    option.burnSpeed = const_cast<char *>("4");
+    option.description = const_cast<char *>("test");
+    option.isIsoImage = true;
+    auto err = OH_VolumeManager_Burn("vol-11-0", option, CountBurnCallback);
+    EXPECT_EQ(err, OH_VOLUME_MANAGER_INVALID_INPUT);
+    EXPECT_EQ(static_cast<int32_t>(err), 13600010);
+    EXPECT_EQ(g_burnCallbackCount, 0);
+}
+
+HWTEST_F(VolumeManagerNdkTest, Burn_NonIsoOptionReachesCallback_001, TestSize.Level1)
+{
+    g_burnCallbackCount = 0;
+    OH_VolumeManager_BurnOption option {};
+    option.dirUri = const_cast<char *>("file://com.demo/data/storage/el2/base/files/dir");
+    option.fsType = const_cast<char *>("iso9660");
+    option.burnSpeed = const_cast<char *>("4");
+    option.description = const_cast<char *>("test");
+    option.isIsoImage = false;
+    (void)OH_VolumeManager_Burn("vol-99-99", option, CountBurnCallback);
+    EXPECT_GT(g_burnCallbackCount, 0);
+}
+
+HWTEST_F(VolumeManagerNdkTest, Burn_IsoOptionReachesCallback_001, TestSize.Level1)
+{
+    g_burnCallbackCount = 0;
+    OH_VolumeManager_BurnOption option {};
+    option.dirUri = const_cast<char *>("file://com.demo/data/storage/el2/base/files/a.iso");
+    option.fsType = const_cast<char *>("iso9660");
+    option.burnSpeed = const_cast<char *>("4");
+    option.description = const_cast<char *>("test");
+    option.isIsoImage = true;
+    (void)OH_VolumeManager_Burn("vol-99-99", option, CountBurnCallback);
+    EXPECT_GT(g_burnCallbackCount, 0);
+}
+
+HWTEST_F(VolumeManagerNdkTest, Burn_NullVolumeIdOrCallback_001, TestSize.Level1)
+{
+    OH_VolumeManager_BurnOption option {};
+    option.dirUri = const_cast<char *>("file://com.demo/data/storage/el2/base/files/a.iso");
+    option.fsType = const_cast<char *>("iso9660");
+    option.burnSpeed = const_cast<char *>("4");
+    option.description = const_cast<char *>("test");
+    option.isIsoImage = true;
+    EXPECT_EQ(OH_VolumeManager_Burn(nullptr, option, CountBurnCallback), OH_VOLUME_MANAGER_INVALID_ARG);
+    EXPECT_EQ(OH_VolumeManager_Burn("vol-11-0", option, nullptr), OH_VOLUME_MANAGER_INVALID_ARG);
+}
+
+HWTEST_F(VolumeManagerNdkTest, Burn_NullDirUri_001, TestSize.Level1)
+{
+    OH_VolumeManager_BurnOption option {};
+    option.dirUri = nullptr;
+    option.fsType = const_cast<char *>("udf");
+    option.burnSpeed = const_cast<char *>("4");
+    option.description = const_cast<char *>("test");
+    auto err = OH_VolumeManager_Burn("vol-11-0", option, [](uint32_t) {});
+    EXPECT_EQ(err, OH_VOLUME_MANAGER_INVALID_ARG);
+}
+
+HWTEST_F(VolumeManagerNdkTest, Burn_NullFsType_001, TestSize.Level1)
+{
+    OH_VolumeManager_BurnOption option {};
+    option.dirUri = const_cast<char *>("file://com.demo/data/storage/el2/base/files/a");
+    option.fsType = nullptr;
+    option.burnSpeed = const_cast<char *>("4");
+    option.description = const_cast<char *>("test");
+    auto err = OH_VolumeManager_Burn("vol-11-0", option, [](uint32_t) {});
+    EXPECT_EQ(err, OH_VOLUME_MANAGER_INVALID_ARG);
+}
+
+HWTEST_F(VolumeManagerNdkTest, Burn_NullBurnSpeed_001, TestSize.Level1)
+{
+    OH_VolumeManager_BurnOption option {};
+    option.dirUri = const_cast<char *>("file://com.demo/data/storage/el2/base/files/a");
+    option.fsType = const_cast<char *>("udf");
+    option.burnSpeed = nullptr;
+    option.description = const_cast<char *>("test");
+    auto err = OH_VolumeManager_Burn("vol-11-0", option, [](uint32_t) {});
+    EXPECT_EQ(err, OH_VOLUME_MANAGER_INVALID_ARG);
 }
 #endif
 
@@ -587,6 +710,21 @@ HWTEST_F(VolumeManagerNdkTest, ReportProgressRange_002, TestSize.Level1)
 {
     g_reportValues.clear();
     ReportProgressRange(90, 90, ReportRangeCallback);
+    EXPECT_TRUE(g_reportValues.empty());
+}
+
+HWTEST_F(VolumeManagerNdkTest, ReportBurnComplete_001, TestSize.Level1)
+{
+    g_reportValues.clear();
+    ReportBurnComplete(0, ReportRangeCallback);
+    ASSERT_EQ(g_reportValues.size(), 1u);
+    EXPECT_EQ(g_reportValues.front(), BURN_PROGRESS_COMPLETE);
+}
+
+HWTEST_F(VolumeManagerNdkTest, ReportBurnComplete_002, TestSize.Level1)
+{
+    g_reportValues.clear();
+    ReportBurnComplete(BURN_PROGRESS_COMPLETE, ReportRangeCallback);
     EXPECT_TRUE(g_reportValues.empty());
 }
 
