@@ -64,6 +64,10 @@ constexpr uint32_t BURN_PROGRESS_FINISH_MAX_STEPS = 40;
 constexpr int32_t VERIFY_PROGRESS_CD_DURATION_MS = 5 * 60 * 1000;
 constexpr int32_t VERIFY_PROGRESS_DVD_DURATION_MS = 10 * 60 * 1000;
 constexpr char ISO_IMAGE_SUFFIX[] = ".iso";
+constexpr const char *FS_TYPE_UDF_UPPER = "UDF";
+constexpr const char *FS_TYPE_UDF_LOWER = "udf";
+constexpr const char *FS_TYPE_ISO9660_UPPER = "ISO9660";
+constexpr const char *FS_TYPE_ISO9660_LOWER = "iso9660";
 #endif
 
 const std::unordered_map<int32_t, OH_VolumeManager_ErrorCode> g_errCodeTable {
@@ -240,6 +244,20 @@ bool HasIsoImageSuffix(const char *path)
     return pathStr.compare(pathStr.size() - suffixLen, suffixLen, ISO_IMAGE_SUFFIX) == 0;
 }
 
+std::string NormalizeBurnFsType(const char *fsType)
+{
+    if (fsType == nullptr) {
+        return "";
+    }
+    if (strcmp(fsType, FS_TYPE_UDF_UPPER) == 0) {
+        return FS_TYPE_UDF_LOWER;
+    }
+    if (strcmp(fsType, FS_TYPE_ISO9660_UPPER) == 0) {
+        return FS_TYPE_ISO9660_LOWER;
+    }
+    return fsType;
+}
+
 std::string BuildNdkBurnOptions(const OH_VolumeManager_BurnOption &option)
 {
     std::ostringstream oss;
@@ -247,7 +265,8 @@ std::string BuildNdkBurnOptions(const OH_VolumeManager_BurnOption &option)
     AppendOption(oss, "burnPath", option.dirUri);
     AppendOption(oss, "isIsoImage", option.isIsoImage);
     AppendOption(oss, "burnSpeed", option.burnSpeed);
-    AppendOption(oss, "fsType", option.fsType);
+    const std::string fsType = NormalizeBurnFsType(option.fsType);
+    AppendOption(oss, "fsType", fsType.c_str());
     AppendOption(oss, "isCloseDisc", option.isCloseDisc);
     AppendOption(oss, "isVerifyBurn", option.isVerifyBurn);
     return oss.str();
@@ -762,11 +781,13 @@ OH_VolumeManager_ErrorCode OH_VolumeManager_Burn(const char *volumeId,
     LOGE("Burn not supported on non-PC");
     return OH_VOLUME_MANAGER_DEVICE_NOT_SUPPORT;
 #else
-    if (volumeId == nullptr || callback == nullptr) {
+    if (volumeId == nullptr || volumeId[0] == '\0' || callback == nullptr) {
         LOGE("Burn invalid param");
         return OH_VOLUME_MANAGER_INVALID_ARG;
     }
-    if (option.dirUri == nullptr || option.fsType == nullptr || option.burnSpeed == nullptr ||
+    if (option.dirUri == nullptr || option.dirUri[0] == '\0' ||
+        option.fsType == nullptr || option.fsType[0] == '\0' ||
+        option.burnSpeed == nullptr || option.burnSpeed[0] == '\0' ||
         option.description == nullptr || option.description[0] == '\0') {
         LOGE("Burn invalid option");
         return OH_VOLUME_MANAGER_INVALID_ARG;
@@ -818,7 +839,7 @@ OH_VolumeManager_ErrorCode OH_VolumeManager_Erase(const char *volumeId)
     LOGE("Erase not supported on non-PC");
     return OH_VOLUME_MANAGER_DEVICE_NOT_SUPPORT;
 #else
-    if (volumeId == nullptr) {
+    if (volumeId == nullptr || volumeId[0] == '\0') {
         LOGE("Erase invalid param");
         return OH_VOLUME_MANAGER_INVALID_ARG;
     }
